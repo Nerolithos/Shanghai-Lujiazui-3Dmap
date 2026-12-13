@@ -10,10 +10,11 @@ const CLADDING = {
 }
 const CURTAIN = new Set(['mist','jade','navy','bronze','pearl'])
 const BASE = new Set(['BCB7AA','647276','526C74'])
-const TILE = 72, RANGE = 83
+const TILE = 72, RANGE = 83, PANEL_RANGE = 164
+const DETAIL_END = 76, REBUILD = 1.25
 const UP = new THREE.Vector3(0,1,0)
 const key = (x,z) => x*10000 + z
-export const LIMITS = Object.freeze({ triangles: 166000, draws: 45, range: RANGE })
+export const LIMITS = Object.freeze({ triangles: 166000, draws: 45, range: RANGE, panelRange: PANEL_RANGE })
 
 // Stable across machines, rebuilds and camera visits. Column and floor receive
 // independent seeds so domestic fittings vary without randomising the structure.
@@ -72,7 +73,7 @@ const wallsIn = (map,nodes) => {
           }
         }
         const width=b-a, height=y1-y0
-        if(width<(residential?1.74:2.45) || high-low>.01 || y0<-.01 || y0>46 || height<2.15)continue
+        if(width<(residential?1.74:2.45) || high-low>.01 || y0<-.01 || height<2.15)continue
         if(base && (y0>.8 || y1<2.7 || y1>10.5))continue
         const bays=base?(width>=9 ? 2*Math.max(1,Math.round(width/(residential?9.3:6.6))):Math.max(1,Math.round(width/(residential?4.25:3.6)))) :
           Math.round((u1-u0)*12)
@@ -193,16 +194,15 @@ function windowUnit(index) {
 // boxes or apartment railings. A thin, dark spandrel closes the floor edge.
 function curtain(index) {
   const k=kit(),{box,face}=k
-  const trim=[STEEL,0x708488,0xd4d2c9,0x8a7864,0xadbbbd,0x71858f][index]
-  const band=[.185,.205,.165,.206,.164,.201][index]
+  const trim=metals[index]
+  const band=sills[index]
   face(0,.5,.021,1,1,0x6c7c81,1)
   face(0,.5+band*.43,.038,.989,.985-band,0x8eb0bf,2)
   face(0,band*.47,.052,.99,band*.94,0x9da9aa,1)
   box(0,band,.079,1,.014,.12,trim,0,false)
   box(0,.021,.081,1,.024,.15,trim,0,false)
   box(-.488,.5,.09,.022,1,.136,trim,0,false)
-  const cuts=[[0],[-.19,.19],[.205],[0],[-.245,.245],[.028]][index]
-  for(const x of cuts)box(x,.5,.077,.012,1,.086,trim,0,false)
+  for(const x of cuts[index])box(x,.5,.077,.012,1,.086,trim,0,false)
   if(index===0||index===4)box(0,.78,.068,1,.012,.056,SLATE,0,false)
   if(index===1||index===3)box(-.46,.5,.203,.024,.985,.35,trim,0,false)
   if(index===2) {
@@ -378,25 +378,124 @@ function condenser(index) {
 }
 
 
-// One shader program across the complete kit. Glass is opaque and rendered
-// in the same depth pass, without a transparent sorting pass or offscreen
-// reflection target. Reflection and interior shapes are illustrative.
+
+// A whole upper elevation, not one quad per window. At 100+ m, duplicating
+// the cabinet/rail kit for every floor would overwhelm the street budget.
+// Render the same bay rhythm analytically on ONE instanced panel per wall.
+function elevation() {
+  const k=kit()
+  k.face(0,.5,.009,1,1,WHITE,12)
+  return k.geometry()
+}
+const cuts=[[0],[-.19,.19],[.205],[0],[-.245,.245],[.028]]
+const sills=[.185,.205,.165,.206,.164,.201]
+const metals=[STEEL,0x708488,0xd4d2c9,0x8a7864,0xadbbbd,0x71858f]
+const vec3=c=>`vec3(${new THREE.Color(c).toArray().map(x=>x.toFixed(5)).join(',')})`
+const glassScreen = /* glsl */`
+#ifdef ELEVATION
+flat varying vec4 vLayout;
+// Reproduce the integer hash in mix() exactly, including overflow. Thus
+// the very same rooms have blinds or a light on both representations.
+uint mixRoom(uint n) {
+  n=(n^(n>>16u))*0x7feb352du;
+  n=(n^(n>>15u))*0x846ca68bu;
+  return n^(n>>16u);
+}
+const vec3 trims[6]=vec3[6](${metals.map(vec3).join(',')});
+const vec3 grids[6]=vec3[6](${cuts.map(([a,b=3],i)=>`vec3(${sills[i]},${a+.5},${b+.5})`).join(',')});
+const vec4 windows[12]=vec4[12](${WINDOWS.map(([w,b,t,,bar])=>`vec4(${w},${b},${t},${(bar||3).toFixed(3)})`).join(',')});
+const vec2 rails[12]=vec2[12](${WINDOWS.map(([,,,[a,b=3]])=>`vec2(${a},${b.toFixed(3)})`).join(',')});
+float railLine(float offset, float halfWidth, float aa){
+  // Box-filter a thin strip across a pixel rather than shimmering at high pitch.
+  float rise=clamp((halfWidth+aa-abs(offset))/(2.*aa),0.,1.);
+  return min(rise,halfWidth/aa);
+}
+#endif
+`
+const panelSetup = /* glsl */`
+#ifdef ELEVATION
+  vec2 tile=grid*vLayout.xy;
+  vec2 aa=clamp(.50*fwidth(tile),vec2(.0004),vec2(.50));
+  vec2 localUV=fract(tile);
+  uint n=(uint(vLayout.w+.5)<<16u)|uint(vFront.w+.5);
+  uint col=mixRoom(n+uint(floor(tile.x))*919u);
+  uint row=mixRoom(col^((uint(floor(tile.y))+1u)*0x2c1b3c6du));
+  seed=float(row&0xffffu)/65536.;
+  int style=int(vLayout.z+.5);
+  vec3 illumination=outgoingLight;
+  vec3 frameColour;
+  float frame=0.;
+  vec2 paneSize;
+  if(style<6){
+    // Office profile: match the spandrel, centre bars and fins of curtain().
+    vec3 data=grids[style];
+    paneSize=vec2(.989,.985-data.x);
+    grid=(localUV-vec2(.5,.5+.43*data.x))/paneSize+.5;
+    float reveal=railLine(localUV.x-.012,.011,aa.x);
+    if(style==1||style==3)reveal=max(reveal,railLine(localUV.x-.040,.020,aa.x));
+    float mullion=max(railLine(localUV.x-data.y,.008,aa.x),
+                      railLine(localUV.x-data.z,.008,aa.x));
+    float beam=max(railLine(localUV.y-data.x,.014,aa.y),railLine(localUV.y-.021,.012,aa.y));
+    if(style==2)beam=max(beam,railLine(localUV.y-.213,.031,aa.y));
+    if(style==0||style==4)beam=max(beam,railLine(localUV.y-.78,.007,aa.y));
+    float metal=max(reveal,max(mullion,beam));
+    float apron=1.-smoothstep(data.x-aa.y,data.x+aa.y,localUV.y);
+    frameColour=illumination*mix(vFront.rgb*vec3(.34,.40,.41),trims[style],metal);
+    frame=max(metal,apron);
+    role=2.;
+    outgoingLight=illumination*${vec3(0x8eb0bf)};
+  }else{
+    int family=style-6;
+    uint period=uint(family/4);
+    int p=family%4;
+    bool door=period>0u && ((uint(floor(tile.x))+n)%max(period,1u))==0u;
+    int section=door ? p+8 : 2*p+int(col%4u==0u);
+    vec4 opening=windows[section];
+    paneSize=vec2(opening.x,opening.z-opening.y);
+    grid=(localUV-vec2(.5,.5*(opening.y+opening.z)))/paneSize+.5;
+    vec2 border=(abs(grid-.5)-.5)*paneSize;
+    vec2 outside=smoothstep(-aa,aa,border);
+    vec2 masonry=smoothstep(.029-aa,.029+aa,border);
+    vec2 bars=rails[section];
+    float mullion=max(railLine((grid.x-bars.x)*paneSize.x,.008,aa.x),
+                      railLine((grid.x-bars.y)*paneSize.x,.008,aa.x));
+    float beam=railLine((grid.y-opening.w)*paneSize.y,.009,aa.y);
+    float joint=railLine(localUV.y-.044,.003,aa.y);
+    frameColour=illumination*mix(vec3(.046,.061,.068),vFront.rgb*(.936-.25*joint),
+                                   max(masonry.x,masonry.y));
+    frame=max(max(outside.x,outside.y),max(beam,mullion));
+    role=11.;
+    outgoingLight=illumination*${vec3(0x628094)};
+  }
+  grid=clamp(grid,vec2(0.),vec2(1.));
+#endif
+`
+
 const vertexHeader=/* glsl */`
+#ifdef ELEVATION
+attribute vec4 layoutInfo;
+flat varying vec4 vLayout;
+#endif
 attribute float surface;
 attribute vec4 facadeTone;
-varying vec4 vFront;
+flat varying vec4 vFront;
 varying vec4 vBay;
 varying vec3 vReal;
 `
 const vertexSnippet=/* glsl */`
   if(surface>7.5 && surface<10.5)transformed.y/=max(.01,length(instanceMatrix[1].xyz));
+  #ifdef ELEVATION
+    vLayout=layoutInfo;
+  #endif
   vFront=facadeTone;
   vBay=vec4(uv,surface,position.z);
   vReal=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
 `
 const fragmentHeader=/* glsl */`
 uniform float nightLevel;
-varying vec4 vFront;
+uniform float detailEnd;
+${glassScreen}
+flat varying vec4 vFront;
 varying vec4 vBay;
 varying vec3 vReal;
 float randCell(vec2 p){
@@ -415,8 +514,18 @@ const fragmentSnippet=/* glsl */`
   float seed=vFront.w;
   vec3 ray=cameraPosition-vReal;
   float dist=length(ray);
-  // Fade the colour back toward the baked atlas, but change LOD only at
-  // whole bay / storey boundaries. No screen-door speckle or alpha passes.
+  // Fragment-space weights change on every frame, even when no tiles are
+  // rebuilt. Never pixel-discard by noise or switch a complete storey.
+  #ifdef ELEVATION
+    float cover=1.-smoothstep(75.,156.,length(ray.xz));
+    // High crowns have very few pixels; transition gradually, not at 45 m.
+    cover*=1.-smoothstep(142.,258.,abs(ray.y));
+  #else
+    float cover=1.-smoothstep(detailEnd*.55,detailEnd,dist);
+  #endif
+  if(cover<.0001)discard;
+  diffuseColor.a*=cover;
+  ${panelSetup}
   float edge=max(smoothstep(39.,82.,dist),smoothstep(22.,44.,abs(ray.y)));
   float lowLight=1.-nightLevel;
   float footprint=max(fwidth(grid.x),fwidth(grid.y));
@@ -470,6 +579,9 @@ const fragmentSnippet=/* glsl */`
       outgoingLight=(reflection+lamps)*shadeMask;
     }
   }
+  #ifdef ELEVATION
+    outgoingLight=mix(outgoingLight,frameColour,frame);
+  #endif
   if(abs(role-3.)<.5){
     vec2 p=grid-.5;
     float r=length(p), aa=min(.09,max(.004,footprint));
@@ -492,12 +604,21 @@ const fragmentSnippet=/* glsl */`
 #include <opaque_fragment>
 `
 
-function facadeMaterial(night){
-  const mat=new THREE.MeshLambertMaterial({vertexColors:true})
+function facadeMaterial(night,reach,panel=false){
+  // Opaque GLB first, continuation second, fine detail last. Depth writes
+  // keep farther walls behind a nearer wall; no extra framebuffer required.
+  const mat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:true})
+  if(panel){
+    mat.defines={...mat.defines,ELEVATION:1}
+    // At the extreme tip the 9 mm stand-off is below a depth-buffer unit.
+    mat.polygonOffset=true
+    mat.polygonOffsetUnits=-1
+  }
   mat.name='Pudong · street architecture'
-  mat.customProgramCacheKey=()=> 'facades-near-v1'
+  mat.customProgramCacheKey=()=> panel?'facades-band-v2':'facades-near-v2'
   mat.onBeforeCompile=shader=>{
     shader.uniforms.nightLevel=night
+    shader.uniforms.detailEnd=reach
     shader.vertexShader=vertexHeader+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+vertexSnippet)
     shader.fragmentShader=fragmentHeader+shader.fragmentShader.replace('#include <opaque_fragment>',fragmentSnippet)
@@ -512,25 +633,28 @@ export function createFacades({scene,map,buildingNodes}) {
   scene.add(layer)
   const {blocks,walls}=wallsIn(map,buildingNodes)
   const night={value:0}
-  const material=facadeMaterial(night)
+  const reach={value:DETAIL_END}
+  const material=facadeMaterial(night,reach)
+  const panelMaterial=facadeMaterial(night,reach,true)
   const catalog=[
-    ['sash',WINDOWS.length,windowUnit,224],
-    ['curtain',6,curtain,480],
+    ['sash',WINDOWS.length,windowUnit,1152],
+    ['curtain',6,curtain,1792],
     ['plinth',7,threshold,196],
-    ['balcony',10,balcony,112],
-    ['ac',10,condenser,112]
+    ['balcony',10,balcony,256],
+    ['ac',10,condenser,192]
   ]
   const library=Object.fromEntries(catalog.map(([name,variants,create,cap])=>
     [name,Array.from({length:variants},(_,index)=>({name,index,create,cap,mesh:null}))]))
+  library.panel=[{name:'panel',index:0,create:elevation,cap:1536,mesh:null}]
   const slots=[]
   const stats={draws:0,triangles:0,instances:0,planWalls:walls.length,tiles:blocks.size,
     buildings:new Set(walls.map(w=>w.id)).size,variants:Object.fromEntries(catalog.map(([name,n])=>[name,n])),
-    sash:0,curtain:0,plinth:0,ac:0,balcony:0,buildMs:0,updateMs:0,updates:0,cache:0}
+    panel:0,detailEnd:DETAIL_END,sash:0,curtain:0,plinth:0,ac:0,balcony:0,buildMs:0,updateMs:0,updates:0,cache:0}
   const previous=new THREE.Vector3(Infinity,Infinity,Infinity)
   const matrix=new THREE.Matrix4()
   const nearby=new Set()
   const candidates=[]
-  let disposed=false,enabled=true
+  let disposed=false,enabled=true,lastFrame=0,targetEnd=DETAIL_END,usedDraws=0,full=false
   function prototype(slot){
     if(slot.mesh)return slot
     const geometry=slot.create(slot.index)
@@ -538,7 +662,14 @@ export function createFacades({scene,map,buildingNodes}) {
     const tone=new THREE.InstancedBufferAttribute(new Float32Array(slot.cap*4),4)
     tone.setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('facadeTone',tone)
-    const inst=new THREE.InstancedMesh(geometry,material,slot.cap)
+    const panel=slot.name==='panel'
+    if(panel){
+      slot.layout=new THREE.InstancedBufferAttribute(new Float32Array(slot.cap*4),4)
+      slot.layout.setUsage(THREE.DynamicDrawUsage)
+      geometry.setAttribute('layoutInfo',slot.layout)
+    }
+    const inst=new THREE.InstancedMesh(geometry,panel?panelMaterial:material,slot.cap)
+    inst.renderOrder=panel?-4:-3
     inst.name=slot.name+' / '+slot.index
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     inst.count=0
@@ -555,16 +686,34 @@ export function createFacades({scene,map,buildingNodes}) {
   function put(name,index,wall,d,y,w,h,seed){
     const slot=prototype(library[name][index])
     const m=slot.mesh
-    if(stats.triangles+slot.triangles>LIMITS.triangles || m.count>=slot.cap)return false
+    if(stats.triangles+slot.triangles>LIMITS.triangles || m.count>=slot.cap ||
+      (!m.count && usedDraws>=LIMITS.draws)){
+      full=true
+      return false
+    }
+    if(!m.count)usedDraws++
     matrix.set(wall.tx*w,0,wall.nx,wall.x+wall.tx*d, 0,h,0,y,
       wall.tz*w,0,wall.nz,wall.z+wall.tz*d, 0,0,0,1)
     m.setMatrixAt(m.count,matrix)
-    slot.tone.setXYZW(m.count,wall.tint.r,wall.tint.g,wall.tint.b,(seed&0xffff)/65536)
+    if(slot.layout){
+      // Packing halves of the integer seed into two exact floats avoids
+      // 32-bit precision loss on WebGL. The shader uses the same bay hash.
+      const code=wall.glass ? wall.districtSeed%6 : 6+wall.districtSeed%4+4*railPeriod(wall)
+      slot.layout.setXYZW(m.count,wall.bays,wall.levels,code,seed>>>16)
+    }
+    const seedPart=slot.layout ? seed&0xffff : (seed&0xffff)/65536
+    slot.tone.setXYZW(m.count,wall.tint.r,wall.tint.g,wall.tint.b,seedPart)
     m.count++;stats[name]++;stats.instances++;stats.triangles+=slot.triangles
     return true
   }
+  function railPeriod(wall){
+    const sunny=wall.nz>-.38||Math.abs(wall.nx)>.73
+    if(!wall.residential||!sunny||wall.h<2.40||wall.w<2.93)return 0
+    return wall.districtSeed%3===0?3:2
+  }
   function resetCounts(){
-    for(const key of ['draws','triangles','instances','sash','curtain','plinth','ac','balcony'])stats[key]=0
+    usedDraws=0;full=false
+    for(const key of ['draws','triangles','instances','panel','sash','curtain','plinth','ac','balcony'])stats[key]=0
     for(const slot of slots) {slot.mesh.count=0;slot.mesh.visible=false}
   }
   function update(camera, nightAmount=0, mode='walk'){
@@ -575,12 +724,21 @@ export function createFacades({scene,map,buildingNodes}) {
       if(layer.visible){layer.visible=false;resetCounts();previous.set(Infinity,Infinity,Infinity)}
       return
     }
-    if(previous.distanceToSquared(eye)<1.45*1.45)return
-    const start=performance.now()
+    const start=performance.now(), movement=previous.distanceTo(eye)
+    const dt=Math.min(.1,(start-lastFrame)*.001)
+    lastFrame=start
+    // Fast cuts (search/teleport) settle immediately. Normal walking uses
+    // cached buffers but continuously eases a density-induced budget change.
+    if(movement<16){
+      const delta=(targetEnd-reach.value)*(1-Math.exp(-8*dt))
+      reach.value+=Math.abs(targetEnd-reach.value)<.01 ? targetEnd-reach.value : delta
+      stats.detailEnd=reach.value
+    }
+    if(movement<REBUILD)return
     layer.visible=true;previous.copy(eye)
     resetCounts();nearby.clear();candidates.length=0
-    const minX=Math.floor((eye.x-RANGE)/TILE),maxX=Math.floor((eye.x+RANGE)/TILE)
-    const minZ=Math.floor((eye.z-RANGE)/TILE),maxZ=Math.floor((eye.z+RANGE)/TILE)
+    const minX=Math.floor((eye.x-PANEL_RANGE)/TILE),maxX=Math.floor((eye.x+PANEL_RANGE)/TILE)
+    const minZ=Math.floor((eye.z-PANEL_RANGE)/TILE),maxZ=Math.floor((eye.z+PANEL_RANGE)/TILE)
     for(let i=minX;i<=maxX;i++)for(let j=minZ;j<=maxZ;j++){
       const list=blocks.get(key(i,j))
       if(list)for(const wall of list)nearby.add(wall)
@@ -588,12 +746,16 @@ export function createFacades({scene,map,buildingNodes}) {
     for(const wall of nearby) {
       const dx=eye.x-wall.x, dz=eye.z-wall.z
       const normal=dx*wall.nx+dz*wall.nz
-      if(normal< -1.6||normal>=RANGE)continue
+      if(normal< -1.6||normal>=PANEL_RANGE)continue
       const tangent=dx*wall.tx+dz*wall.tz
-      const reach=Math.sqrt(RANGE*RANGE-normal*normal)
-      const first=Math.max(0,Math.floor((tangent-reach)/wall.w))
-      const last=Math.min(wall.bays-1,Math.floor((tangent+reach)/wall.w))
-      const limit=Math.min(wall.levels,Math.ceil((eye.y+45-wall.y)/wall.h))
+      const beyond=Math.max(0,-tangent,tangent-wall.width)
+      if(!wall.base && normal*normal+beyond*beyond<PANEL_RANGE*PANEL_RANGE)
+        put('panel',0,wall,wall.width*.5,wall.y,wall.width,wall.height,wall.seed)
+      if(normal>=RANGE)continue
+      const span=Math.sqrt(RANGE*RANGE-normal*normal)
+      const first=Math.max(0,Math.floor((tangent-span)/wall.w))
+      const last=Math.min(wall.bays-1,Math.floor((tangent+span)/wall.w))
+      const limit=wall.levels
       for(let bay=first;bay<=last;bay++){
         const d=(bay+.5)*wall.w
         const lateral=d-tangent
@@ -611,8 +773,13 @@ export function createFacades({scene,map,buildingNodes}) {
     // Entire near vicinity, not only the current frustum. Turning in place is
     // therefore allocation-free and cannot flicker as windows rotate into view.
     candidates.sort((a,b)=>a.range2-b.range2)
+    let boundary=RANGE,previousBay=RANGE
     for (const {wall,bay,col,d,y,level,range2} of candidates) {
-      if(stats.triangles>=LIMITS.triangles-24)break
+      // Lower the blend limit *before* reaching a partially filled radius.
+      // All columns use one common budget instead of popping by style.
+      if(full){boundary=previousBay;break}
+      if(stats.triangles>LIMITS.triangles-640){boundary=Math.sqrt(range2);break}
+      previousBay=Math.sqrt(range2)
       const {w,h,seed,districtSeed,residential}=wall
       const row=mix(col^Math.imul(level+1,0x2c1b3c6d))
       if(wall.base) {
@@ -626,15 +793,14 @@ export function createFacades({scene,map,buildingNodes}) {
         put('curtain',districtSeed%6,wall,d,y,w,h,row)
         continue
       }
-      const sunny=wall.nz>-.38 || Math.abs(wall.nx)>.73
-      const rail=residential && sunny && h>=2.40 && w>=2.93 &&
-        (bay+seed)%((districtSeed%3===0)?3:2)===0
+      const period=railPeriod(wall)
+      const rail=period>0 && (bay+seed)%period===0
       const pattern=rail?8+districtSeed%4:((districtSeed%4)*2+Number(col%4===0))
       if(!put('sash',pattern,wall,d,y,w,h,row))continue
       if(rail){
         put('balcony',(districtSeed+seed%3)%10,wall,d,y+.081*h,w*.841,1,row)
       }else if((residential||(!wall.commercial&&wall.height<22)) && h>2.51 &&
-        row%9<6 && range2<66*66) {
+        row%9<6) {
         const code=Math.floor(row/31)%10
         const acW=Math.min(w*.233, code===2||code===8?1.02:.868)
         const offset=Math.min(w*.343,w*.49-acW*.56)
@@ -642,6 +808,12 @@ export function createFacades({scene,map,buildingNodes}) {
         put('ac',code,wall,d+offset,y+.128,acW,acH,row)
       }
     }
+    // Safety halo includes half a 7 m bay, protruding hardware and the
+    // movement threshold: streamed additions begin at zero coverage.
+    if(full)boundary=Math.min(boundary,previousBay)
+    targetEnd=Math.min(DETAIL_END,Math.max(5,boundary-7))
+    reach.value=movement>=16?targetEnd:Math.min(reach.value,targetEnd+1.)
+    stats.detailEnd=reach.value
     for(const slot of slots) {
       const m=slot.mesh
       if(!m.count)continue
@@ -652,6 +824,7 @@ export function createFacades({scene,map,buildingNodes}) {
       slot.tone.clearUpdateRanges()
       slot.tone.addUpdateRange(0,m.count*4)
       slot.tone.needsUpdate=true
+      if(slot.layout){slot.layout.clearUpdateRanges();slot.layout.addUpdateRange(0,m.count*4);slot.layout.needsUpdate=true}
     }
     stats.updateMs=performance.now()-start
     stats.updates++
@@ -668,7 +841,7 @@ export function createFacades({scene,map,buildingNodes}) {
       if(disposed)return
       disposed=true;layer.removeFromParent()
       for(const slot of slots){slot.mesh.geometry.dispose();slot.mesh.dispose()}
-      material.dispose();nearby.clear();blocks.clear();candidates.length=0
+      material.dispose();panelMaterial.dispose();nearby.clear();blocks.clear();candidates.length=0
     }
   }
 }

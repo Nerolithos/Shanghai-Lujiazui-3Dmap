@@ -1,0 +1,88 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {preview} from 'vite'
+
+const output='.test-output/weather'
+await mkdir(output,{recursive:true})
+const server=process.env.LJZ_URL?null:await preview({preview:{port:4195,host:'127.0.0.1',strictPort:true}})
+const url=new URL(process.env.LJZ_URL||server.resolvedUrls.local[0])
+url.searchParams.set('qa','1')
+const errors=[]
+let browser
+try {
+  browser=await chromium.launch({channel:'chrome',headless:true,args:process.platform==='darwin'?['--enable-gpu','--use-angle=metal']:['--enable-gpu']})
+  for(const mobile of [false,true]){
+    const page=await browser.newPage({viewport:mobile?{width:393,height:852}:{width:1440,height:900},
+      hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,reducedMotion:'reduce'})
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',e=>{if(e.type()==='error'&&!e.location().url.includes('https://static.cloudflareinsights.com/'))errors.push(e.text())})
+    const state=()=>page.evaluate(()=>window.__ljz.state())
+    const shot=name=>page.screenshot({path:output+'/'+(mobile?'phone-':'')+name+'.png'})
+    await page.goto(url.href)
+    await page.waitForSelector('#app[data-ready=true]',{timeout:65000})
+    await page.waitForSelector('#loader',{state:'hidden'})
+    assert.equal((await state()).softness.active,false)
+    assert.equal((await state()).weather.mode,'clear')
+    assert.equal((await state()).assets.buildings,654)
+    await page.click('#weather-button')
+    assert.ok(await page.locator('#weather-panel').isVisible())
+    assert.equal(await page.getAttribute('[data-weather=clear]','aria-pressed'),'true')
+    await page.fill('#distance-softness','100')
+    await page.waitForFunction(()=>window.__ljz.state().softness.amount===1)
+    assert.equal(await page.textContent('#distance-value'),'100%')
+    await page.click('[data-weather=cloudy]')
+    assert.equal(await page.getAttribute('[data-weather=cloudy]','aria-pressed'),'true')
+    await page.waitForTimeout(1900)
+    assert.equal((await state()).mode,'walk')
+    assert.ok((await state()).softness.active)
+    const cloud=(await state()).weather
+    assert.equal(cloud.mode,'cloudy')
+    assert.equal(cloud.amount,1)
+    assert.equal(cloud.wetness,0)
+    assert.equal(cloud.banks[0][0],540)
+    assert.ok(cloud.cloudSlices>0&&cloud.shaftSlices>0)
+    await shot('cloudy-street-soft')
+    await page.fill('#distance-softness','0')
+    await page.waitForFunction(()=>!window.__ljz.state().softness.active)
+    assert.equal(await page.textContent('#distance-value'),'关闭')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getAttribute('#weather-button','aria-expanded'),'false')
+    await shot('cloudy-street')
+    await page.click('[data-go=tower]')
+    await page.waitForTimeout(500)
+    assert.equal((await state()).position[1],561)
+    await shot('cloudy-deck')
+    await page.click('#weather-button')
+    await page.click('[data-weather=rain]')
+    await page.click('#weather-button')
+    await page.click('[data-go=walk]')
+    await page.waitForTimeout(1900)
+    const rain=(await state()).weather
+    assert.equal(rain.mode,'rain')
+    assert.equal(rain.wetness,1)
+    assert.equal(rain.banks[0][0],260)
+    assert.ok(rain.drops>0)
+    await shot('rain-street')
+    await page.fill('#time','1040')
+    assert.equal((await state()).time,1040/60)
+    await page.click('#weather-button')
+    await page.click('[data-weather=clear]')
+    await page.click('#weather-button')
+    await page.waitForTimeout(1400)
+    await shot('clear-street')
+    const frame = await state()
+    assert.equal(frame.weather.mode,'clear')
+    assert.equal(frame.weather.drops,0)
+    assert.equal(frame.weather.cloudSlices,0)
+    assert.equal(frame.weather.amount,0)
+    assert.ok(frame.draws<245&&frame.triangles<2400000,JSON.stringify(frame))
+    console.log(mobile?'Touch emulation':'Desktop',JSON.stringify({fps:frame.fps,quality:frame.quality,weather:frame.weather,draws:frame.draws}))
+    await page.close()
+  }
+  assert.deepEqual(errors,[])
+} finally {
+  if(errors.length)console.error(errors)
+  await browser?.close()
+  await server?.close()
+}

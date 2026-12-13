@@ -141,3 +141,14 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
  .timebar #cycle{display:none}#manual{max-height:90vh}
 }
 @media(prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:0s!important}}
+
+/* Weather is separate from the geographic layers: changing it never resets the camera. */
+#weather-button{padding:0 9px;font-size:13px}
+#weather-button[aria-expanded=true],#weather-button.active{color:var(--jade);background:#13796212}
+#weather-panel{max-width:calc(100vw - 28px)}
+.weather-options{margin-bottom:12px}
+.distance-control{border-top:1px solid var(--faint);padding-top:11px;display:grid;grid-template-columns:1fr auto;gap:5px;font-size:12px}
+.distance-control output{color:var(--jade);font-variant-numeric:tabular-nums}
+#distance-softness{grid-column:1/-1;width:100%;height:22px;margin:0;accent-color:var(--jade);cursor:pointer;appearance:auto}
+.range-ends{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+@media(max-width:779px){#weather-button span{display:none}.tools #weather-button{min-width:34px}}

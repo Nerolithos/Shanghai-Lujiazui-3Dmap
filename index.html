@@ -17,10 +17,25 @@
       <div id="search"></div>
       <div class="spacer"></div>
       <div class="paper tools">
+        <button id="weather-button" title="天气与视距" aria-label="天气与视距" aria-haspopup="true" aria-controls="weather-panel" aria-expanded="false"><i data-icon="weather"></i><span>天气</span></button>
         <button id="layers" title="地图图层" aria-haspopup="true" aria-expanded="false"><i data-icon="layers"></i><span>图层</span></button>
         <button id="help" title="操作说明" aria-label="操作说明"><i data-icon="help"></i></button>
         <button id="full" title="全屏" aria-label="全屏"><i data-icon="full"></i></button>
       </div>
+      <section class="paper popup" id="weather-panel" aria-label="天气与远景" hidden>
+        <h2>天气与远景</h2>
+        <div class="segments weather-options" id="weather-modes" role="group" aria-label="天气预设">
+          <button data-weather="clear" aria-pressed="true">晴</button>
+          <button data-weather="cloudy" aria-pressed="false">多云</button>
+          <button data-weather="rain" aria-pressed="false">雨</button>
+        </div>
+        <div class="distance-control">
+          <label for="distance-softness">远景柔化</label><output id="distance-value" for="distance-softness">关闭</output>
+          <input id="distance-softness" type="range" min="0" max="100" step="5" value="0" aria-valuetext="关闭">
+          <div class="range-ends" aria-hidden="true"><span>清晰</span><span>柔和</span></div>
+        </div>
+        <p id="weather-note" aria-live="polite">晴天保留自然散射。远景柔化不改变云层遮挡。</p>
+      </section>
       <section class="paper popup" id="layer-panel" hidden>
         <h2>楼宇标注</h2>
         <div class="segments" id="label-modes"><button data-mode="none" aria-pressed="true">关闭</button><button data-mode="name">名称</button><button data-mode="height">高度</button><button data-mode="year">年代</button></div>

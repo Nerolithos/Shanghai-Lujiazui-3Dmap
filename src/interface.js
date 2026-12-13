@@ -1,6 +1,7 @@
 import {sites} from './geography.js'
 export const $=id=>document.getElementById(id)
 const symbols={
+  weather:'M3 15a4 4 0 0 1 4-4h1a5 5 0 0 1 9.5 1.5A3.5 3.5 0 1 1 18.5 19H7a4 4 0 0 1-4-4ZM8 3v2M3.3 6.1l1.4 1.4M13 5l-1.4 1.4',
   layers:'M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
   help:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.6 2.6Q12 12.6 12 14M12 17v.1',
   full:'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5',
@@ -90,7 +91,7 @@ function makeMap(map,nav) {
   }
 }
 
-export function setupInterface({map,nav,search,light,traffic}) {
+export function setupInterface({map,nav,search,light,traffic,softness,warmSoftness}) {
   const walk={title:'街道漫步'},atlas={title:'全景鸟瞰'}
   const rows=Object.entries({walk,...sites,atlas})
   for(const [k,v] of rows) {
@@ -124,13 +125,43 @@ export function setupInterface({map,nav,search,light,traffic}) {
     $('layers').setAttribute('aria-expanded',open)
     $('layer-panel').hidden=!open
   }
-  $('layers').onclick=()=>layerPanel($('layer-panel').hidden)
+  function weatherPanel(open) {
+    $('weather-button').setAttribute('aria-expanded',open)
+    $('weather-panel').hidden=!open
+    if(open)requestAnimationFrame(()=>warmSoftness?.())
+  }
+  $('layers').onclick=()=>{weatherPanel(false);layerPanel($('layer-panel').hidden)}
+  $('weather-button').onclick=()=>{layerPanel(false);weatherPanel($('weather-panel').hidden)}
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#weather-button,#weather-panel'))weatherPanel(false)})
+  const weatherNotes = {
+    clear:'晴天保留自然散射。远景柔化不改变云层遮挡。',
+    cloudy:'移动的低云可能盖住高楼。云隙中有时能看到光束。',
+    rain:'雨丝和潮湿路面会随天气渐变。'
+  }
+  function setWeather(mode) {
+    if(!Object.hasOwn(weatherNotes,mode))return
+    light.setWeather(mode)
+    for(const b of $('weather-modes').children)b.setAttribute('aria-pressed',b.dataset.weather===mode)
+    $('weather-button').classList.toggle('active',mode!=='clear')
+    $('weather-note').textContent=weatherNotes[mode]
+  }
+  function setSoftness(value) {
+    const n=Math.max(0,Math.min(100,value))
+    const text=n ? n+'%' : '关闭'
+    const slider=$('distance-softness')
+    slider.value=n;slider.setAttribute('aria-valuetext',text)
+    $('distance-value').textContent=text
+    softness.set(n*.01)
+  }
+  $('weather-modes').onclick=e=>setWeather(e.target.dataset.weather)
+  $('distance-softness').oninput=e=>setSoftness(+e.target.value)
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#layers,#layer-panel'))layerPanel(false)})
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!$('manual').open&&!e.target.closest('input')) {
-      if(!$('layer-panel').hidden)layerPanel(false)
-      else {search.clearSelection();if(nav.state().mode==='focus')nav.go('atlas')}
-    }
+    if(e.key!=='Escape'||$('manual').open)return
+    if(!$('weather-panel').hidden){weatherPanel(false);$('weather-button').focus();return}
+    if(e.target.closest('input'))return
+    if(!$('layer-panel').hidden)layerPanel(false)
+    else {search.clearSelection();if(nav.state().mode==='focus')nav.go('atlas')}
   })
   $('label-modes').onclick=e=>{
     const mode=e.target.dataset.mode
@@ -169,7 +200,7 @@ export function setupInterface({map,nav,search,light,traffic}) {
   $('play').onclick=()=>play(!playing)
   for(const btn of document.querySelectorAll('[data-minute]'))btn.onclick=()=>{play(false);setTime(+btn.dataset.minute/60)}
   setTime(16+10/60)
-  return { setTime, getTime:()=>minutes/60, tick(dt) {
+  return { setTime, setWeather, setSoftness, getTime:()=>minutes/60, tick(dt) {
     if(playing)setTime((minutes+dt*26)/60)
     minimap()
   }}

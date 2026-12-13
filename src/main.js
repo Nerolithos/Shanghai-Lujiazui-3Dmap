@@ -7,6 +7,7 @@ import { createSearch } from './search.js'
 import { createNavigation } from './navigation.js'
 import { createLight } from './light.js'
 import { createFacades } from './facades.js'
+import { createViewSoftness } from './view-softness.js'
 
 function phase(progress, text) {
   document.querySelector('progress').value = progress
@@ -47,7 +48,9 @@ async function start(){
   search=createSearch({THREE,scene,camera,map,buildingNodes,ground:nav.ground,
     focusBuilding:b=>nav.fly(b),focusRoad:r=>nav.fly(r,true),
     clearFocus:()=>{},container:$('search')})
-  const controls=setupInterface({map,nav,search,light,traffic})
+  const softness=createViewSoftness(renderer)
+  const controls=setupInterface({map,nav,search,light,traffic,softness,
+    warmSoftness:()=>softness.warm(scene,camera)})
   let quality=1,active=true
   function resize(){
     const w=canvas.clientWidth, h=Math.max(1,canvas.clientHeight)
@@ -63,7 +66,7 @@ async function start(){
   })
   phase(.85,'正在准备黄浦江畔的光影')
   nav.go('walk',{quiet:true})
-  let count=0,elapsed=0,last=0,mark=0,fps=0,steps=0
+  let count=0,elapsed=0,last=0,mark=0,fps=0,steps=0,slowWindows=0
   function draw(time) {
     const dt=last?Math.min(.10,(time-last)*.001):1/60
     last=time;elapsed+=dt
@@ -75,12 +78,17 @@ async function start(){
     city.updateTrees(camera)
     facades.update(camera,light.night(),mode)
     search.update(dt)
-    renderer.render(scene,camera)
+    softness.render(scene,camera,mode,dt)
     count++;steps++
     if(!mark)mark=time
     if(time-mark>1600){
       fps=steps*1000/(time-mark);steps=0;mark=time
-      if(count>14 && fps<21 && quality>.68 && !document.hidden) {quality*=.86;resize()}
+      // The first weather/lens render may compile new shaders. Only reduce
+      // resolution for sustained low throughput, not a single setup spike.
+      slowWindows=fps<21 ? slowWindows+1 : 0
+      if(count>14 && slowWindows>=2 && quality>.68 && !document.hidden) {
+        quality*=.86;slowWindows=0;resize()
+      }
     }
   }
   function loop(time) {
@@ -96,12 +104,13 @@ async function start(){
   setTimeout(()=>$('loader').hidden=true,520)
   notify(matchMedia('(pointer:coarse)').matches?'左侧摇杆行走 · 拖动环顾':'拖动环顾 · WASD 行走 · Shift 加速',5500)
   const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
-    frames:count,quality,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    frames:count,quality,draws:softness.stats.draws,triangles:softness.stats.triangles,
+    weather:light.weatherState?.(),softness:{...softness.stats},
     assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
     traffic:traffic.stats, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
-    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,search,nav,renderer,scene,camera,facades,trees:city.updateTrees}
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees}
   }
   $('app').dataset.ready='true'
   requestAnimationFrame(loop)

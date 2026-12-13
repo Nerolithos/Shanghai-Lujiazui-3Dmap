@@ -23,14 +23,16 @@ async function sourceNodes(){
   scene.updateMatrixWorld(true)
   return new Map(scene.children.map(o=>[o.userData.osm_id,o]))
 }
+const fixture=sourceNodes()
 function snapshot(layer) {
   return layer.children.filter(m=>m.visible).map(m=>[
     m.name,m.count,m.instanceMatrix.array.slice(0,m.count*16),
-    m.geometry.getAttribute('facadeTone').array.slice(0,m.count*4)
+    m.geometry.getAttribute('facadeTone').array.slice(0,m.count*4),
+    m.geometry.getAttribute('layoutInfo')?.array.slice(0,m.count*4)
   ]).sort(([a],[b])=>a.localeCompare(b))
 }
 test('street kit aligns to real elevations, reuses instances and honours the walk-only budget',async t=>{
-  const nodes=await sourceNodes()
+  const nodes=await fixture
   assert.equal(nodes.size,database.buildings.length)
   const camera=new THREE.PerspectiveCamera()
   const scene=new THREE.Scene()
@@ -81,4 +83,50 @@ test('street kit aligns to real elevations, reuses instances and honours the wal
   kit.setEnabled(false);kit.update(camera);assert.equal(stats.draws,0)
   kit.setEnabled(true);kit.update(camera);assert.deepEqual(snapshot(layer),first)
   kit.dispose();kit.dispose();assert.equal(scene.children.length,0)
+})
+
+// Isolate a real stepped tower with copper office mullions. Move the eye
+// from the north podium past both streaming radii, then retrace the path.
+test('upper floors retain a coherent grid while fine details stream out',async ()=>{
+  const buildingNodes=await fixture
+  const map={buildings:database.buildings.filter(b=>b.id==='w525709287')}
+  const kit=createFacades({scene:new THREE.Scene(),map,buildingNodes})
+  const camera=new THREE.PerspectiveCamera()
+  const visit=metres=>{
+    camera.position.set(655,1.83,-27-metres)
+    kit.update(camera,.4,'walk')
+    assert.ok(kit.stats.triangles<=LIMITS.triangles)
+  }
+  visit(0)
+  const first=snapshot(kit.layer)
+  const panel=kit.layer.children.find(o=>o.name==='panel / 0')
+  const fine=kit.layer.children.find(o=>o.name==='curtain / 3')
+  assert.ok(panel && fine && panel.renderOrder<fine.renderOrder)
+  assert.ok(panel.material.transparent && fine.material.transparent)
+  assert.ok(panel.material.depthWrite && fine.material.depthWrite)
+  assert.equal(panel.geometry.index.count,6) // two triangles per wall, not per floor
+  const grid=panel.geometry.getAttribute('layoutInfo')
+  const upper=Array.from({length:panel.count},(_,i)=>i)
+    .find(i=>panel.instanceMatrix.array[i*16+5]>165)
+  assert.ok(upper!==undefined)
+  assert.equal(grid.getY(upper),47)
+  assert.equal(grid.getZ(upper),3)
+  const matrix=new THREE.Matrix4()
+  let tallest=0
+  for(let j=0;j<fine.count;j++){
+    fine.getMatrixAt(j,matrix)
+    tallest=Math.max(tallest,matrix.elements[13])
+  }
+  assert.ok(tallest>50) // the old hard cutoff was 45 m
+  for(let m=1;m<=180;m++){
+    visit(m)
+    if(m<=100)assert.ok(kit.stats.panel>0)
+    if(m>=80)assert.equal(kit.stats.curtain,0)
+    if(m>=165)assert.equal(kit.stats.panel,0)
+  }
+  for(let m=179;m>=0;m--)visit(m)
+  // Explicitly settle at the same rebuild centre to compare instance arrays.
+  visit(200);visit(0)
+  assert.deepEqual(snapshot(kit.layer),first)
+  kit.dispose()
 })

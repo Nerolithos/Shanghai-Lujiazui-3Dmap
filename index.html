@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#193835" />
+  <meta name="description" content="黄浦江畔，沿街漫步，或登上四个陆家嘴地标。基于开放街图数据的三维城市地图。" />
+  <title>陆家嘴 · 上海城市漫游</title>
+  <link rel="icon" type="image/svg+xml" href="./src/mark.svg"/>
+</head>
+<body>
+  <main id="app">
+    <canvas id="city" aria-label="陆家嘴交互三维地图，拖动查看四周，WASD 漫步" tabindex="0"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <header class="top">
+      <button id="brand" class="paper" title="返回上海中心附近" aria-label="回到上海中心附近"><img src="./src/mark.svg" width="28" height="32" alt="" /><span>陆家嘴<small>LUJIAZUI</small></span></button>
+      <div id="search"></div>
+      <div class="spacer"></div>
+      <div class="paper tools">
+        <button id="layers" title="地图图层" aria-haspopup="true" aria-expanded="false"><i data-icon="layers"></i><span>图层</span></button>
+        <button id="help" title="操作说明" aria-label="操作说明"><i data-icon="help"></i></button>
+        <button id="full" title="全屏" aria-label="全屏"><i data-icon="full"></i></button>
+      </div>
+      <section class="paper popup" id="layer-panel" hidden>
+        <h2>楼宇标注</h2>
+        <div class="segments" id="label-modes"><button data-mode="none" aria-pressed="true">关闭</button><button data-mode="name">名称</button><button data-mode="height">高度</button><button data-mode="year">年代</button></div>
+        <label class="toggle">道路车流<input id="traffic" type="checkbox" checked></label>
+        <label class="toggle">方位小地图<input id="minitoggle" type="checkbox" checked></label>
+        <label class="toggle">日照投影<input id="shadowtoggle" type="checkbox" checked></label>
+        <p>楼高含楼层换算和推测值，年份只显示有来源的记录。</p>
+      </section>
+    </header>
+    <nav class="paper viewpoints" id="views" aria-label="视角"></nav>
+    <div id="readout"><div id="kicker"></div><h1 id="place"></h1><div id="level-switch" hidden></div></div>
+    <div id="nav-tools">
+      <button class="paper" id="north" aria-label="朝北" title="朝北"><b>N</b><svg id="needle" viewBox="0 0 32 32"><path d="M16 2 22 19 16 16 10 19Z" fill="#b83b23"/><path d="M16 30 10 19 16 16 22 19Z" fill="#819b97"/></svg></button>
+      <div class="paper scale"><button id="zoomin" aria-label="放大" title="放大"><i data-icon="plus"></i></button><button id="zoomout" aria-label="缩小" title="缩小"><i data-icon="minus"></i></button></div>
+      <button class="paper" id="home" aria-label="重置当前视角" title="重置当前视角"><i data-icon="reset"></i></button>
+    </div>
+    <aside id="inset"><canvas id="mini" width="328" height="268" title="点击小地图前往街面" aria-label="方位小地图，点击前往附近街面"></canvas><span>北</span></aside>
+    <section class="paper timebar" aria-label="日照与时间">
+      <button id="play" title="自动更替昼夜" aria-label="播放时间" aria-pressed="false"><i data-icon="play"></i></button>
+      <div class="timevalue"><output id="clock" for="time">16:10</output><small id="period">上海</small></div>
+      <div class="scrubber">
+        <input id="time" type="range" min="0" max="1439" step="1" value="970" aria-label="上海时间" />
+        <div class="ticks"><button data-minute="0">00</button><button data-minute="360">06</button><button data-minute="720">12</button><button data-minute="1080">18</button><button data-minute="1439">24</button></div>
+      </div>
+      <button id="cycle" aria-label="切换昼夜" title="切换昼夜"><i data-icon="sun"></i></button>
+    </section>
+    <div id="touchpad" aria-label="拖动行走"><span></span></div>
+    <div class="hint" id="hint" role="status"></div>
+    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><button id="about">数据说明</button></footer>
+    <dialog class="paper" id="manual">
+      <button id="dismiss" aria-label="关闭说明"><i data-icon="close"></i></button>
+      <h2>在陆家嘴漫游</h2>
+      <p>拖动地图环顾，滚轮或双指缩放。点击指南针朝北，点击左下角地图回到指定街区。</p>
+      <dl>
+        <dt>街面</dt><dd>WASD 或方向键行走，Shift 加速。触屏使用左下摇杆。</dd>
+        <dt>观景</dt><dd>选择四座地标的外望视角。拖动俯仰，滚轮调整焦距。上海中心可切换三个高度。</dd>
+        <dt>鸟瞰</dt><dd>左键旋转，右键或双指拖动平移。双击地面前往最近可行走区域。</dd>
+        <dt>检索</dt><dd>按 / 聚焦搜索，选中建筑或街道查看位置。Esc 关闭弹层或清除高亮。</dd>
+      </dl>
+      <hr />
+      <h3>开放地理数据 · 非实测模型</h3>
+      <p>基于 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>。场景约 2.19 × 2.11 千米，按 WGS84 近似投影。地标为参数化重建，部分建筑高度来自<a href="https://doi.org/10.3390/buildings16010093" target="_blank" rel="noopener">建筑研究</a>与<a href="https://doi.org/10.7910/DVN/3LTFEW" target="_blank" rel="noopener">遥感估算</a>。立面、光线、车流和观景视野为模拟，不代表实时交通、开放情况或测量结果。</p>
+      <a class="data-link" id="download-data" download="provenance.json">下载衍生地图数据 ↗</a>
+    </dialog>
+    <div id="veil" aria-hidden="true"></div>
+    <div id="loader" role="status">
+      <img src="./src/mark.svg" width="66" height="74" alt=""/>
+      <div>陆家嘴</div><small>SHANGHAI · LUJIAZUI</small>
+      <progress value="0.05" max="1"></progress><span id="phase">正在打开街区</span>
+      <button id="retry" hidden>重新加载</button>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

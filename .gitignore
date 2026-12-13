@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+dist/
+*.blend[0-9]
+.test-output/
+test-results/
+LOCAL_NOTES.md
+*.log

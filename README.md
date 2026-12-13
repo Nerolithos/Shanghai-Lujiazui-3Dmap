@@ -1,0 +1,63 @@
+# 陆家嘴 · Shanghai Lujiazui 3D Map
+
+从上海中心南侧广场出发，沿街走到黄浦江边，或从东方明珠回望三座高楼。一张约 4.62 km² 的可交互街区模型。除首次安装依赖外，运行不需要地图服务、外部图床或 API 密钥。
+
+![从东方明珠太空舱看陆家嘴夜景，WebGL 实机画面](docs/pearl.png)
+
+## 本地运行
+
+使用 Node.js 20.19+ 或 22.12+ 及支持 WebGL 2、DecompressionStream 的现代浏览器。Mac 已有仓库时，在终端执行：
+
+~~~sh
+cd ~/Documents/GitHub/Shanghai-Lujiazui-3Dmap && npm ci && npm run build && npm run preview
+~~~
+
+打开 [127.0.0.1:4173](http://127.0.0.1:4173/)。如已安装并构建好，只需在项目根目录执行 `npm run preview`。开发模式使用 `npm run dev`，地址为 [127.0.0.1:5173](http://127.0.0.1:5173/)。不要双击 HTML：浏览器需要通过 HTTP 读取模型。
+
+## 试一圈
+
+| 位置 | 操作 |
+| --- | --- |
+| 街道漫步 | 拖动环顾，WASD 或方向键移动，Shift 加速；触屏用左下摇杆。点击左上角图标回出生点。 |
+| 四座塔楼 | 选择地标，拖动环顾或向下看，滚轮或双指调整视场角。上海中心有三档高度。 |
+| 全景鸟瞰 | 左键旋转，右键、Shift + 左键或双指拖动平移，双击地面或点小地图到附近街面。 |
+| 时间 | 拖到 17:12 看暮色，点日月图标切换昼夜，播放键连续演示 24 小时。 |
+| 检索 | 按 `/` 搜中文、少量错字、拼音或英文别名。试试 `世纪大到` 和 `shanghaizhongxin`。点选后绿色高亮；Esc 清除。 |
+| 图层 | 切换名称、高度、年代，开关车流、方位图和投影。只有能核实年份的五栋楼会显示建成、竣工或开放时间。 |
+
+![黄浦江与陆家嘴半岛，17:12](docs/Atlas.png)
+
+### 观景高度
+
+这些是地标外景的虚拟视线。切换时隐藏所在塔楼外壳，防止镜头被不透明幕墙挡住；没有虚构室内布局，亦不等同于现场门票、实际开放时段或完整实景。
+
+- 上海中心：[121 层天空魔盒，561 m](https://www.meet-in-shanghai.net/cn/news/561-meters-set-a-new-record-679809/)。另可切换 [118 层上海之巅，546 m](https://www.shanghaitower.com/shagnhai.html) 与 [126 层艺术空间，583.4 m](https://www.shanghaitower.com/news_2/34.html)，后者不是常规观景厅。
+- 上海环球金融中心：[原百层观光空间，474 m](https://www.mori.co.jp/en/projects/swfc/)。
+- 金茂大厦：[88 层观光厅，340.1 m](https://www.meet-in-shanghai.net/cn/news/shanghai-jin-mao-tower-celebrates-the-age-of-25-the-original-tallest-building-in-china-resembling-a-pagoda-370753/)。
+- 东方明珠：[太空舱，351 m](https://www.opg.cn/cn/newsCenter/newsInfo/1861309550878580736.html)。
+
+## 模型、精度与许可
+
+- [可编辑 Blender 源场景](assets/Lujiazui.blend) · [含贴图的 glTF 二进制模型](assets/Lujiazui.glb) · [单栋来源清单](assets/building-provenance.csv) · [衍生数据库](assets/provenance.json) · [地标建模依据](assets/landmarks.md)。网页只依赖现成 GLB 与 JSON，不需要 Blender 或原建模脚本。
+- 范围 121.489°–121.512°E，31.228°–31.247°N。WGS84 局部线性近似，原点 121.5005°E、31.2375°N。米制坐标：地理数据向东、向北；Three.js 用东向、高度、负北向。地面与水位为相对标高。
+- 654 个建筑记录中，59 个采用公开高度或设计资料，65 个以楼层换算，198 个用遥感栅格粗估，332 个按类型、面积或相邻组团推断。可检索 150 条具名建筑与 60 组同名道路。地标主体、幕墙、屋顶和街景为参数化重建或示意，**不用于导航、工程或精密测量**。
+- 道路、轮廓、岸线及其衍生地理字段（含检索别名表）来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，遵循 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。网页的「数据说明」可下载衍生地图数据。保留署名与许可证链接。
+- Jian Zhang、Di Chen、Run-Jie Huang（2026），[Buildings 16(1), 93，表 2](https://doi.org/10.3390/buildings16010093)，CC BY 4.0，部分高度按名称与轮廓匹配。低层遥感估算：[Evolving Cityscape / Building Volume Panel](https://doi.org/10.7910/DVN/3LTFEW)，Harvard Dataverse，CC0。楼宇年代来源逐项见 [landmarkInfo](src/search-index.js)。
+- 车流、路口停车、日照和窗光是演示，不接实时交通、信号灯或气象。步行避开建筑轮廓与水面，不模拟真实过街规则、室内或所有微小障碍物。
+
+## 代码与验证
+
+[Vite](https://github.com/vitejs/vite) + [Three.js](https://github.com/mrdoob/three.js) + WebGL 2。视图与要素选择参考 [CesiumJS](https://github.com/CesiumGS/cesium) 的地图交互思路。使用本地坐标与静态数据，不依赖在线瓦片。
+
+- [city.js](src/city.js) 合并同材质几何、按距离切换树木细节，保留原始楼宇节点用于准确高亮。构建时 gzip 压缩两份数据，由浏览器解压，`dist/` 使用相对路径且不含 Blender 源文件。
+- [light.js](src/light.js) 以春秋分路径近似上海太阳方位，配合缓存阴影、随时间变化的天空、稳定窗格光与依岸边建筑分布估算的水面反光。不是实时光线追踪。
+- [traffic.js](src/traffic.js) 取代原始场景静止车辆，使用 15 类车辆模板、120 条车道轨迹与 696 辆动态车。检索和楼顶遮挡检测分别见 [search.js](src/search.js) 与 [geography.js](src/geography.js)。
+- [navigation.js](src/navigation.js) 维护三维镜头及街面碰撞；[浏览器回归](tests/browser.mjs) 在独立端口启动构建产物，验证鼠标键盘、楼层、调时、车流、检索与移动端触控模拟。需要本机有 Chrome；截图写入 `.test-output/final/`。
+
+~~~sh
+shasum -a 256 -c assets-sha256.txt
+npm test
+npm run build
+npm run test:browser
+~~~
+

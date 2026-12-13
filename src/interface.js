@@ -1,0 +1,176 @@
+import {sites} from './geography.js'
+export const $=id=>document.getElementById(id)
+const symbols={
+  layers:'M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+  help:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.6 2.6Q12 12.6 12 14M12 17v.1',
+  full:'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5',
+  close:'M5 5 19 19M5 19 19 5',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  reset:'M3 10a9 9 0 1 1 2.3 8M3 4v6h6',
+  play:'M7 4v16l13-8Z',pause:'M8 5v14M16 5v14',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2M1 12h2M12 21v2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon:'M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12Z',
+  walk:'M15 4a1.9 1.9 0 1 1-3.8 0A1.9 1.9 0 1 1 15 4ZM4 12l3-4 5-1 3 4 5 1M12 7l-2 7 4 2 2 6M10 14l-2 5-5 2',
+  atlas:'M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Zm6-3v13m6-10v13'
+}
+const icons={
+  tower:'M7 22 9 2q2.8 2 6.2 2 1.6 7 1.8 18zM9 3q5.6 9.2 4.5 19M7 22h10',
+  swfc:'M7 22 8 3h8l1 19M9.5 5h5l-1 4h-3ZM8 10l6 12M5 22h14',
+  jinmao:'M5 22h14M6 22v-6h1v-3h1v-3h1V7h1V5h4v2h1v3h1v3h1v3h1v6M12 5V1M9 10h6M8 13h8M7 16h10M10 16v6M14 16v6',
+  pearl:'M12 1v4M12 10v3M12 19v3M9.5 7.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0ZM8.5 16a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0ZM10 19l-3 3m7-3 3 3M6 22h12'
+}
+function svg(k) {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(icons[k]?1.05:1.7)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+(symbols[k]||icons[k])+'"/></svg>'
+}
+for(const i of document.querySelectorAll('[data-icon]'))i.innerHTML=svg(i.dataset.icon)
+let hiding=0
+export function notify(text,ms=4400) {
+  clearTimeout(hiding)
+  if(!text){$('hint').classList.remove('show');return}
+  $('hint').textContent=text
+  $('hint').classList.add('show')
+  hiding=setTimeout(()=>$('hint').classList.remove('show'),ms)
+}
+
+export function changed({mode,text,sub,level,levels}) {
+  $('app').dataset.view=mode
+  $('kicker').textContent=sub;$('place').textContent=text
+  for(const b of document.querySelectorAll('[data-go]'))b.setAttribute('aria-pressed',b.dataset.go===mode)
+  const switcher=$('level-switch')
+  switcher.hidden=!(levels?.length>1)
+  switcher.innerHTML=switcher.hidden?'':levels.map(([name,h],i)=>'<button data-level="'+i+'" aria-pressed="'+(i===level)+'" title="'+name+' · '+h+' m">'+name.split(' ')[0]+'</button>').join('')
+}
+
+function makeMap(map,nav) {
+  const el=$('mini'),ctx=el.getContext('2d'),W=el.width,H=el.height
+  const [left,south,right,north]=map.bounds,dx=right-left,dy=north-south
+  const X=x=>(x-left)*W/dx,Y=y=>(north-y)*H/dy
+  const base=document.createElement('canvas');base.width=W;base.height=H
+  const g=base.getContext('2d')
+  function path(p) {
+    g.beginPath();g.moveTo(X(p[0][0]),Y(p[0][1]))
+    for(const pt of p.slice(1))g.lineTo(X(pt[0]),Y(pt[1]))
+  }
+  g.fillStyle='#e2e0d1';g.fillRect(0,0,W,H)
+  for(const l of map.land) {
+    if(['grass','park','forest','garden','wood'].includes(l.class)){
+      path(l.outline);g.fillStyle='#a6c6a3';g.fill()
+    }
+  }
+  for(const w of map.water) {path(w.outline);g.fillStyle='#84b2bb';g.fill()}
+  for(const b of map.buildings){path(b.outline);g.fillStyle='#c0bfb5';g.fill()}
+  for(const r of map.roads) {
+    if(r.walk)continue
+    path(r.points);g.strokeStyle='#fffdf2';g.lineWidth=Math.max(.53,r.width*.185);g.stroke()
+  }
+  for(const s of Object.values(sites)){
+    const [x,y]=map.buildings.find(i=>i.id===s.id).xy
+    g.beginPath();g.arc(X(x),Y(y),4,0,2*Math.PI)
+    g.fillStyle='#50635c';g.fill();g.strokeStyle='#fbf9ef';g.lineWidth=1;g.stroke()
+  }
+  el.onclick=e=>{
+    const r=el.getBoundingClientRect()
+    nav.toGround(left+dx*(e.clientX-r.left)/r.width,north-dy*(e.clientY-r.top)/r.height)
+  }
+  let prior=''
+  return () => {
+    const {yaw,xy:[x,y]}=nav.state()
+    const key=[x.toFixed(1),y.toFixed(1),yaw.toFixed(1)].join(',')
+    if(prior===key)return
+    prior=key
+    $('needle').style.transform='rotate('+(-yaw)+'deg)'
+    if ($('inset').hidden)return
+    ctx.drawImage(base,0,0);ctx.save();ctx.translate(X(x),Y(y))
+    ctx.rotate(yaw*Math.PI/180)
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,61,-2.17,-.98);ctx.closePath()
+    const grd=ctx.createLinearGradient(0,0,0,-54);grd.addColorStop(0,'#0e756eb7');grd.addColorStop(1,'#0e756e00')
+    ctx.fillStyle=grd;ctx.fill()
+    ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,10);ctx.lineTo(0,5);ctx.lineTo(-10,10);ctx.closePath()
+    ctx.lineWidth=3.7;ctx.lineJoin='round';ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#007563';ctx.fill();ctx.restore()
+  }
+}
+
+export function setupInterface({map,nav,search,light,traffic}) {
+  const walk={title:'街道漫步'},atlas={title:'全景鸟瞰'}
+  const rows=Object.entries({walk,...sites,atlas})
+  for(const [k,v] of rows) {
+    const btn=document.createElement('button')
+    btn.title=v.text||v.title;btn.dataset.go=k
+    const sep=document.createElement('div');sep.className='viewgap'
+    if(k==='tower'||k==='atlas')$('views').append(sep)
+    btn.innerHTML='<span class="ico">'+svg(k)+'</span><span class="vn">'+v.title+'</span>'
+    btn.onclick=()=>{nav.go(k);notify(k==='atlas'?'拖动旋转  ·  右键平移  ·  双击街面落地':k==='walk'?'拖动转向  ·  WASD 行走':'拖动环顾  ·  滚轮调整焦距',2450)}
+    $('views').append(btn)
+  }
+  $('level-switch').onclick=e=>{if(e.target.dataset.level)nav.setLevel(Number(e.target.dataset.level))}
+  $('brand').onclick=()=>nav.go('walk',{reset:true})
+  $('north').onclick=()=>nav.north()
+  $('home').onclick=()=>nav.reset()
+  $('zoomin').onclick=()=>nav.zoom(-.22);$('zoomout').onclick=()=>nav.zoom(.22)
+  const minimap=makeMap(map,nav)
+  for(const id of ['help','about'])$(id).onclick=()=>$('manual').showModal()
+  $('dismiss').onclick=()=>$('manual').close()
+  $('manual').addEventListener('click',e=>{
+    if(e.target!==$('manual'))return
+    const r=e.target.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()
+  })
+  if(!document.fullscreenEnabled)$('full').hidden=true
+  $('full').onclick=async()=>{
+    try { if(document.fullscreenElement) await document.exitFullscreen();else await document.documentElement.requestFullscreen() }
+    catch { notify('浏览器未允许全屏') }
+  }
+  function layerPanel(open) {
+    $('layers').setAttribute('aria-expanded',open)
+    $('layer-panel').hidden=!open
+  }
+  $('layers').onclick=()=>layerPanel($('layer-panel').hidden)
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#layers,#layer-panel'))layerPanel(false)})
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!$('manual').open&&!e.target.closest('input')) {
+      if(!$('layer-panel').hidden)layerPanel(false)
+      else {search.clearSelection();if(nav.state().mode==='focus')nav.go('atlas')}
+    }
+  })
+  $('label-modes').onclick=e=>{
+    const mode=e.target.dataset.mode
+    if(!mode)return
+    for(const el of $('label-modes').children)el.setAttribute('aria-pressed',el===e.target)
+    $('layers').classList.toggle('active',mode!=='none')
+    search.setLabels(mode)
+    if(mode!=='none'&&nav.state().mode==='walk')nav.go('atlas')
+    layerPanel(false)
+  }
+  $('traffic').onchange=e=>traffic.setEnabled(e.target.checked)
+  $('minitoggle').onchange=e=>{$('inset').hidden=!e.target.checked}
+  $('shadowtoggle').onchange=e=>light.setShadows(e.target.checked)
+
+  let minutes=0,playing=false
+  function setTime(hours) {
+    minutes=(hours*60%1440+1440)%1440
+    const h=Math.floor(minutes/60),m=Math.floor(minutes%60)
+    $('time').value=Math.floor(minutes)
+    $('clock').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')
+    const phase=h<5?'深夜':h<7?'晨光':h<11?'上午':h<14?'正午':h<17?'午后':h<19?'黄昏':'夜景'
+    $('period').textContent='上海 · '+phase
+    $('time').setAttribute('aria-valuetext',$('clock').textContent+' '+phase)
+    const night=light.setTime(minutes/60)
+    const display=night>.55?'moon':'sun'
+    if($('cycle').dataset.phase!==display){$('cycle').dataset.phase=display;$('cycle').innerHTML=svg(display)}
+  }
+  function play(active) {
+    playing=active
+    $('play').setAttribute('aria-pressed',active)
+    $('play').setAttribute('aria-label',active?'暂停时间':'播放时间')
+    $('play').innerHTML=svg(active?'pause':'play')
+  }
+  $('time').oninput=e=>{play(false);setTime(+e.target.value/60)}
+  $('cycle').onclick=()=>{play(false);setTime(light.night()>.35?15.8:20.25)}
+  $('play').onclick=()=>play(!playing)
+  for(const btn of document.querySelectorAll('[data-minute]'))btn.onclick=()=>{play(false);setTime(+btn.dataset.minute/60)}
+  setTime(16+10/60)
+  return { setTime, getTime:()=>minutes/60, tick(dt) {
+    if(playing)setTime((minutes+dt*26)/60)
+    minimap()
+  }}
+}

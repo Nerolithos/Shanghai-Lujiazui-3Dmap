@@ -1,0 +1,106 @@
+import './site.css'
+import * as THREE from 'three'
+import { $, changed, notify, setupInterface } from './interface.js'
+import { batchCity, loadCity } from './city.js'
+import { createTraffic } from './traffic.js'
+import { createSearch } from './search.js'
+import { createNavigation } from './navigation.js'
+import { createLight } from './light.js'
+
+function phase(progress, text) {
+  document.querySelector('progress').value = progress
+  $('phase').textContent = text
+}
+function fail(error) {
+  console.error(error)
+  $('loader').hidden=false
+  $('loader').classList.remove('done')
+  phase(0,error.message||'无法启动三维地图')
+  $('retry').hidden=false
+  $('retry').onclick=()=>location.reload()
+}
+const frame = ()=>new Promise(resolve=>requestAnimationFrame(resolve))
+
+async function start(){
+  const canvas=$('city')
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
+  if (!gl) throw new Error('请启用浏览器硬件加速或换用支持 WebGL 2 的浏览器。')
+  const renderer=new THREE.WebGLRenderer({canvas,context:gl,alpha:false,antialias:true})
+  renderer.toneMapping=THREE.ACESFilmicToneMapping
+  renderer.outputColorSpace=THREE.SRGBColorSpace
+  renderer.setClearColor(0xd4dde0,1)
+  const scene=new THREE.Scene()
+  const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
+  const light=createLight(scene,renderer)
+  const {map,model}=await loadCity(phase)
+  phase(.73,'正在绘制路网与车流')
+  await frame()
+  light.setMap(map)
+  const traffic=createTraffic(THREE,scene,map,model)
+  const city=batchCity(scene,model,light)
+  const {buildingNodes,anchors}=city
+  let search
+  const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
+    clearSelection:()=>search?.clearSelection()})
+  search=createSearch({THREE,scene,camera,map,buildingNodes,ground:nav.ground,
+    focusBuilding:b=>nav.fly(b),focusRoad:r=>nav.fly(r,true),
+    clearFocus:()=>{},container:$('search')})
+  const controls=setupInterface({map,nav,search,light,traffic})
+  let quality=1,active=true
+  function resize(){
+    const w=canvas.clientWidth, h=Math.max(1,canvas.clientHeight)
+    const dpr=Math.min(devicePixelRatio||1,1.65,Math.sqrt(2650000/(w*h)))
+    renderer.setPixelRatio(Math.max(.55,dpr*quality))
+    renderer.setSize(w,h,false)
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+  }
+  resize()
+  window.addEventListener('resize',resize)
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();active=false;fail(new Error('图形上下文被浏览器释放，请点击重新加载。'))
+  })
+  phase(.85,'正在准备黄浦江畔的光影')
+  nav.go('walk',{quiet:true})
+  let count=0,elapsed=0,last=0,mark=0,fps=0,steps=0
+  function draw(time) {
+    const dt=last?Math.min(.10,(time-last)*.001):1/60
+    last=time;elapsed+=dt
+    nav.update(dt)
+    controls.tick(dt)
+    const {mode}=nav.state()
+    light.update(camera,mode,elapsed)
+    traffic.update(dt,light.night())
+    city.updateTrees(camera)
+    search.update(dt)
+    renderer.render(scene,camera)
+    count++;steps++
+    if(!mark)mark=time
+    if(time-mark>1600){
+      fps=steps*1000/(time-mark);steps=0;mark=time
+      if(count>14 && fps<21 && quality>.68 && !document.hidden) {quality*=.86;resize()}
+    }
+  }
+  function loop(time) {
+    if(!active)return
+    if(!document.hidden)draw(time)
+    requestAnimationFrame(loop)
+  }
+  await frame()
+  draw(performance.now())
+  phase(.98,'上海中心 · 南广场')
+  await frame()
+  $('loader').classList.add('done')
+  setTimeout(()=>$('loader').hidden=true,520)
+  notify(matchMedia('(pointer:coarse)').matches?'左侧摇杆行走 · 拖动环顾':'拖动环顾 · WASD 行走 · Shift 加速',5500)
+  const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
+    frames:count,quality,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size},
+    traffic:traffic.stats, selection:search.getSelection()?.name || null})
+  if(new URL(location.href).searchParams.has('qa')){
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,search,nav,renderer,scene,camera}
+  }
+  $('app').dataset.ready='true'
+  requestAnimationFrame(loop)
+}
+
+start().catch(fail)

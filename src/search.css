@@ -1,0 +1,102 @@
+.lz-finder {
+  --paper: rgba(249,248,242,.96);
+  --line: rgba(21,48,49,.16);
+  --shadow: 0 5px 18px #12253017;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
+  font: inherit;
+  color: #172e31;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 9px;
+  pointer-events: auto;
+}
+.lz-finder:focus-within { border-color: #007864 }
+.lz-finder svg { flex: none; color: #007864; width: 18px; height: 18px }
+.lz-finder input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  user-select: text;
+}
+.lz-finder input:focus-visible { outline:none }
+.lz-finder input::placeholder { color: #506668; opacity: .96 }
+.lz-finder button {
+  font: inherit; line-height: normal; border: none; outline: none;
+  cursor: pointer; color: inherit; background: transparent; margin: 0;
+}
+.lz-finder button:focus-visible { outline: 2px solid #007864 }
+.lz-finder .lz-clear {
+  line-height: 1; padding: 0; width: 24px; height: 24px;
+  border-radius: 4px; display: grid; place-items: center;
+}
+.lz-finder .lz-clear:hover { background: #00786414 }
+.lz-finder .lz-clear svg { width: 16px; height: 16px; color: #536868 }
+.lz-finder kbd {
+  font: 12px/18px ui-monospace, monospace;
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: #506668;
+}
+.lz-finder [hidden] { display: none !important }
+.lz-list {
+  position: absolute;
+  top: calc(100% + 7px); left: -1px; right: -1px;
+  max-height: min(380px, 56vh);
+  background: var(--paper); padding: 5px;
+  border-radius: 10px; border: 1px solid var(--line);
+  box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain;
+}
+.lz-finder .lz-hit {
+  display: flex; align-items: center; gap: 10px;
+  box-sizing: border-box; width: 100%; min-height: 43px;
+  padding: 7px 8px; border-radius: 5px; text-align: left; font-size: 13px;
+}
+.lz-hit span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.lz-hit small { font-size: 11px; color: #506668; white-space: nowrap; font-variant-numeric: tabular-nums }
+.lz-hit[aria-selected=true],.lz-hit:hover { background: #00786412; color: #006a58 }
+.lz-hit svg { width: 16px; height: 16px }
+.lz-empty { padding: 12px; font-size: 13px; color: #506668 }
+.lz-annotations {
+  position: fixed; inset: 0; pointer-events: none; z-index: 2;
+  overflow: hidden; user-select: none;
+}
+.lz-pin {
+  position: absolute; left: 0; top: 0;
+  border-radius: 4px;
+  background: #f8f7f0ef; color: #172e31; border: 1px solid #17323135;
+  font: inherit; font-size: 12px; font-weight: 550; line-height: 22px;
+  box-shadow: 0 2px 7px #13272922; padding: 0 7px;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.lz-pin::before,.lz-pin::after {
+  content: ''; position: absolute; left: calc(50% + var(--dx,0px)); bottom: calc(1px - var(--stem,13px));
+  height: calc(var(--stem,13px) - 2px); width: 1px; background: #f8f7f0; box-shadow: 0 0 2px #112523ad;
+}
+.lz-pin::after {
+  width: 4px; height: 4px; bottom: calc(-2px - var(--stem,13px)); margin-left: -2px;
+  background: #fff; border: 1px solid #33514b; border-radius: 50%;
+}
+.lz-pin.is-hit { background: #0c483f; color: #fff; border-color: #34df84 }
+.lz-pin.is-hit::before,.lz-pin.is-hit::after { background: #34df84 }
+@media(max-width:640px) {
+  .lz-finder { padding:0 7px 0 10px; gap:7px }
+  .lz-list { width: min(312px,calc(100vw - 82px)); right: auto }
+  .lz-finder input { font-size: 16px }
+  .lz-finder input::placeholder { font-size: 13px }
+  .lz-finder kbd { display: none }
+  .lz-pin { font-size: 11px }
+}

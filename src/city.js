@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createTrees } from "./trees.js"
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Two opaque payloads. All data is local; the Vite plugin only compresses the
@@ -86,7 +87,7 @@ function combine(parts, textured) {
 
 export function batchCity(scene, model, light) {
   const buildingNodes = new Map(), anchors = new Map()
-  const batches = new Map(), canopies = new Map(), templates = new Map()
+  const batches = new Map(), canopies = new Map(), species = new Set()
   const heroKeys = new Set(['w40778038','w165792123','w10691100','w376075961'])
   for (const node of model.children) {
     if (node.userData.trafficSource || !node.visible) continue
@@ -99,14 +100,7 @@ export function batchCity(scene, model, light) {
       const key = [id,Math.floor(node.position.x / 750),Math.floor(node.position.z / 750)].join(':')
       if (!canopies.has(key)) canopies.set(key, [])
       canopies.get(key).push(node.matrixWorld)
-      if (!templates.has(id)) {
-        const parts = [], invert = node.matrixWorld.clone().invert()
-        node.traverse(o => {
-          if (o.isMesh) parts.push({ geometry:o.geometry, material:o.material,
-            matrixWorld:new T.Matrix4().multiplyMatrices(invert, o.matrixWorld) })
-        })
-        templates.set(id, combine(parts, false))
-      }
+      species.add(id)
       continue
     }
     node.traverse(o => {
@@ -145,57 +139,6 @@ export function batchCity(scene, model, light) {
       anchors.get(hero).add(mesh)
     } else group.add(mesh)
   }
-  // Full canopies are nearly 4.7 million triangles. Use their actual eight
-  // silhouettes near the pavement and a paired icosahedron at long range.
-  const leaf = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide })
-  const low = new Map(), near = new Map()
-  for (const [id, g] of templates) {
-    const species = Number(id)
-    const radius = [.29,.355,.243,.308,.194,.33,.276,.265][species]
-    const height = [.59,.525,.668,.625,.747,.604,.53,.655][species]
-    const leaves = ['506b4e','546949','637646','466451','425e47','64754e','547649','637b50']
-    const parts=[]
-    function component(geometry, x,y,z, sx,sy,sz, color) {
-      const material={color:new T.Color('#'+color)}
-      const matrixWorld=new T.Matrix4().makeScale(sx,sy,sz).setPosition(x,y,z)
-      parts.push({geometry,material,matrixWorld})
-    }
-    component(new T.CylinderGeometry(.018,.026,.55,4,1,true),0,.275,0,1,1,1,'675d52')
-    component(new T.IcosahedronGeometry(1,0),0,1-height*.51,0,radius,height*.52,radius,leaves[species])
-    component(new T.IcosahedronGeometry(1,0),radius*.12,1-height*.26,0,radius*.69,height*.3,radius*.72,leaves[(species+1)%8])
-    low.set(id, combine(parts,false))
-    const tree=new T.InstancedMesh(g,leaf,1024)
-    tree.count=0; tree.name='Trees · near '+id
-    tree.castShadow=tree.receiveShadow=true;tree.frustumCulled=false
-    near.set(id,tree);group.add(tree)
-  }
-  const tiles=[]
-  for (const [key, matrices] of canopies) {
-    const mesh=new T.InstancedMesh(low.get(key[0]),leaf,matrices.length)
-    mesh.name='Trees · far '+key
-    mesh.castShadow=mesh.receiveShadow=true
-    matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
-    mesh.computeBoundingSphere()
-    group.add(mesh)
-    tiles.push({mesh, matrices, species:key[0]})
-  }
-  const previous = new T.Vector3(Infinity,Infinity,Infinity)
-  function updateTrees(camera) {
-    const eye=camera.position
-    if (eye.distanceToSquared(previous)<15*15) return
-    previous.copy(eye)
-    for (const mesh of near.values()) mesh.count=0
-    for (const tile of tiles) {
-      const hi=near.get(tile.species),lo=tile.mesh
-      let count=0
-      for (const matrix of tile.matrices) {
-        const x=matrix.elements[12]-eye.x, z=matrix.elements[14]-eye.z
-        if (x*x+z*z+eye.y**2<147*147 && hi.count<1024) hi.setMatrixAt(hi.count++,matrix)
-        else lo.setMatrixAt(count++,matrix)
-      }
-      lo.count=count;lo.instanceMatrix.needsUpdate=true
-    }
-    for (const mesh of near.values()) mesh.instanceMatrix.needsUpdate=true
-  }
-  return {buildingNodes,anchors,group,updateTrees,report:{batches:batches.size,canopyPrototypes:templates.size,treeTiles:canopies.size}}
+  const updateTrees = createTrees(group, canopies)
+  return {buildingNodes,anchors,group,updateTrees,report:{batches:batches.size,canopyPrototypes:species.size,treeTiles:canopies.size}}
 }

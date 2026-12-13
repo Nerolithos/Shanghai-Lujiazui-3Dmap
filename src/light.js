@@ -156,6 +156,46 @@ const dress = /* glsl */`
 #include <opaque_fragment>
 `
 
+// Break the repeated pavement image with two world-locked scales of
+// stone variation. Derivative filtering keeps the grit from shimmering
+// during a street walk or leaking into the observation decks.
+const paving = /* glsl */ `
+varying vec3 vPavingPoint;
+float stoneHash(vec2 p) {
+  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float stoneNoise(vec2 p) {
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(stoneHash(i),stoneHash(i+vec2(1,0)),f.x),
+    mix(stoneHash(i+vec2(0,1)),stoneHash(i+1.),f.x),f.y);
+}
+`
+function weatherPaving(material) {
+  material.customProgramCacheKey=()=> "lujiazui-paving-1"
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec3 vPavingPoint;\n"+shader.vertexShader.replace(
+      "#include <project_vertex>", "#include <project_vertex>\nvPavingPoint=(modelMatrix*vec4(transformed,1.)).xyz;")
+    shader.fragmentShader=paving+shader.fragmentShader.replace("#include <color_fragment>", /* glsl */ `
+      #include <color_fragment>
+      vec2 pavingXY=vPavingPoint.xz;
+      float footprint=length(fwidth(pavingXY));
+      if (footprint<.47 && cameraPosition.y<12.) {
+        mat2 grainAngle=mat2(.94,.342,-.342,.94);
+        float locality=(1.-smoothstep(.12,.46,footprint))*(1.-smoothstep(4.,12.,cameraPosition.y));
+        float large=stoneNoise(grainAngle*pavingXY*.37);
+        float chips=stoneNoise(grainAngle*pavingXY*18.8);
+        float patina=.048*smoothstep(.51,.87,large);
+        float fine=(chips-.5)*.097*(1.-smoothstep(.008,.053,footprint));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.968+fine+.08*large)-patina*vec3(.52,.87,1.16),locality);
+      }
+    `)
+  }
+  return material
+}
+
 export function createLight(scene,renderer) {
   const uniforms={
     uAtlas:{value:0},uGlow:{value:null},uRegion:{value:new T.Vector4()},
@@ -247,7 +287,8 @@ export function createLight(scene,renderer) {
     const tex=original.map
     if (tex) tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
     if (!windows&&!glazing&&!ribbon&&!rose) {
-      return new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map:tex})
+      const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map:tex})
+      return label==="paver" ? weatherPaving(mat) : mat
     }
     const mat=new T.MeshStandardMaterial({
       vertexColors:true, side:T.DoubleSide, map:tex,

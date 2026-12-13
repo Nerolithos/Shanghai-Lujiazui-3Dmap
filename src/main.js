@@ -6,6 +6,7 @@ import { createTraffic } from './traffic.js'
 import { createSearch } from './search.js'
 import { createNavigation } from './navigation.js'
 import { createLight } from './light.js'
+import { createFacades } from './facades.js'
 
 function phase(progress, text) {
   document.querySelector('progress').value = progress
@@ -39,6 +40,7 @@ async function start(){
   const traffic=createTraffic(THREE,scene,map,model)
   const city=batchCity(scene,model,light)
   const {buildingNodes,anchors}=city
+  const facades=createFacades({scene,map,buildingNodes})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
     clearSelection:()=>search?.clearSelection()})
@@ -71,6 +73,7 @@ async function start(){
     light.update(camera,mode,elapsed)
     traffic.update(dt,light.night())
     city.updateTrees(camera)
+    facades.update(camera,light.night(),mode)
     search.update(dt)
     renderer.render(scene,camera)
     count++;steps++
@@ -95,9 +98,10 @@ async function start(){
   const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
     frames:count,quality,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size},
+    street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
     traffic:traffic.stats, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
-    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,search,nav,renderer,scene,camera}
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,search,nav,renderer,scene,camera,facades,trees:city.updateTrees}
   }
   $('app').dataset.ready='true'
   requestAnimationFrame(loop)

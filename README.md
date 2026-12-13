@@ -2,6 +2,8 @@
 
 从上海中心南侧广场出发，沿街走到黄浦江边，或从东方明珠回望三座高楼。一张约 4.62 km² 的可交互街区模型。除首次安装依赖外，运行不需要地图服务、外部图床或 API 密钥。
 
+**[打开网页漫游](https://shanghai.nero-lithos.com/)**
+
 ![陆家嘴实机漫游：从上海中心南广场登高，回望黄浦江与夜幕下的天际线](docs/preview.gif)
 
 ## 本地运行
@@ -36,6 +38,16 @@ cd ~/Documents/GitHub/Shanghai-Lujiazui-3Dmap && npm ci && npm run build && npm 
 - 金茂大厦：[88 层观光厅，340.1 m](https://www.meet-in-shanghai.net/cn/news/shanghai-jin-mao-tower-celebrates-the-age-of-25-the-original-tallest-building-in-china-resembling-a-pagoda-370753/)。
 - 东方明珠：[太空舱，351 m](https://www.opg.cn/cn/newsCenter/newsInfo/1861309550878580736.html)。
 
+## 街景细节
+
+在上海中心南广场转身朝南，或沿世纪大道漫步。近处住宅能看到窗框、阳台和空调外机的立体差异；商务楼使用不同的幕墙与首层入口语言。树木保留原来的种植位置，但近看能读到树皮、分杈与有间隙的枝叶轮廓。
+
+![同一机位旧版和新版对比：树皮、枝叶、窗框和底层立面](docs/street-detail.webp)
+
+[查看实机立面特写：阳台、窗框和空调外机](docs/residential-facade.webp)。网页有 12 种窗型、10 种阳台、10 种空调外机及 6 种办公幕墙，通过固定种子组合。细节按建筑和楼层稳定生成，**不是逐栋实测或照片复刻**。从观景台或全景看下去，网页会退回轻量级显示。原始 Blender / GLB、道路、楼高和定位数据不变，新细节只存在于网页运行时。
+
+同机前后对照（M1 Pro、Chrome WebGL 2、1440 × 900）：住宅视点 93 → 95 次绘制，约 141 万 → 154 万三角面；全景 188 → 100 次绘制。固定视点取样维持约 60 fps，也通过了 393 px 触屏模拟。浏览器不额外下载贴图或模型，gzip 后的 JS 约增加 11 kB。
+
 ## 模型、精度与许可
 
 - [可编辑 Blender 源场景](assets/Lujiazui.blend) · [含贴图的 glTF 二进制模型](assets/Lujiazui.glb) · [单栋来源清单](assets/building-provenance.csv) · [衍生数据库](assets/provenance.json) · [地标建模依据](assets/landmarks.md)。网页只依赖现成 GLB 与 JSON，不需要 Blender 或原建模脚本。
@@ -49,8 +61,8 @@ cd ~/Documents/GitHub/Shanghai-Lujiazui-3Dmap && npm ci && npm run build && npm 
 
 [Vite](https://github.com/vitejs/vite) + [Three.js](https://github.com/mrdoob/three.js) + WebGL 2。视图与要素选择参考 [CesiumJS](https://github.com/CesiumGS/cesium) 的地图交互思路。使用本地坐标与静态数据，不依赖在线瓦片。
 
-- [city.js](src/city.js) 合并同材质几何、按距离切换树木细节，保留原始楼宇节点用于准确高亮。构建时 gzip 压缩两份数据，由浏览器解压，`dist/` 使用相对路径且不含 Blender 源文件。
-- [light.js](src/light.js) 以春秋分路径近似上海太阳方位，配合缓存阴影、随时间变化的天空、稳定窗格光与依岸边建筑分布估算的水面反光。不是实时光线追踪。
+- [city.js](src/city.js) 合并同材质几何，保留原始楼宇节点用于准确高亮。[trees.js](src/trees.js) 和 [facades.js](src/facades.js) 分别生成分级树木和街面立面细节，无需再下载模型。构建时 gzip 压缩两份数据，由浏览器解压，`dist/` 使用相对路径且不含 Blender 源文件。
+- [light.js](src/light.js) 以春秋分路径近似上海太阳方位，配合缓存阴影、随时间变化的天空、稳定窗格光与依岸边建筑分布估算的水面反光，并给近景石板加上固定在世界坐标的微磨损。不是实时光线追踪。
 - [traffic.js](src/traffic.js) 取代原始场景静止车辆，使用 15 类车辆模板、120 条车道轨迹与 696 辆动态车。检索和楼顶遮挡检测分别见 [search.js](src/search.js) 与 [geography.js](src/geography.js)。
 - [navigation.js](src/navigation.js) 维护三维镜头及街面碰撞；[浏览器回归](tests/browser.mjs) 在独立端口启动构建产物，验证鼠标键盘、楼层、调时、车流、检索与移动端触控模拟。需要本机有 Chrome；截图写入 `.test-output/final/`。
 
@@ -59,5 +71,6 @@ shasum -a 256 -c assets-sha256.txt
 npm test
 npm run build
 npm run test:browser
+node tests/street-browser.mjs
 ~~~
 

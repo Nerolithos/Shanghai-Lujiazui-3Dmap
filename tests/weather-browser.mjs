@@ -24,7 +24,7 @@ try {
     await page.waitForSelector('#loader',{state:'hidden'})
     assert.equal((await state()).softness.active,false)
     assert.equal((await state()).weather.mode,'clear')
-    assert.equal((await state()).assets.buildings,1029)
+    assert.equal((await state()).assets.buildings,1437)
     await page.click('#weather-button')
     assert.ok(await page.locator('#weather-panel').isVisible())
     assert.equal(await page.getAttribute('[data-weather=clear]','aria-pressed'),'true')

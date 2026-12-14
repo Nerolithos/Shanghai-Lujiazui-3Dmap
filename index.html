@@ -42,6 +42,12 @@
         <h2>楼宇标注</h2>
         <div class="segments" id="label-modes"><button data-mode="none" aria-pressed="true">关闭</button><button data-mode="name">名称</button><button data-mode="height">高度</button><button data-mode="year">年代</button></div>
         <label class="toggle">道路车流<input id="traffic" type="checkbox" checked></label>
+        <label class="toggle">黄浦船流<input id="river-traffic" type="checkbox" checked></label>
+        <label class="toggle">实时航迹<input id="air-traffic" type="checkbox"></label>
+        <p class="air-source"><span id="air-status" role="status">机场航路</span> · <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">adsb.lol · ODbL</a></p>
+        <button type="button" id="air-replay" aria-pressed="false">历史回放 · 09.13</button>
+        <button type="button" id="air-look" hidden>看向附近航班</button>
+        <p class="air-source"><a href="https://zh.flightaware.com/live/airport/ZSSS" target="_blank" rel="noopener">虹桥航班 ↗</a> · <a href="https://zh.flightaware.com/live/airport/ZSPD" target="_blank" rel="noopener">浦东航班 ↗</a></p>
         <label class="toggle">方位小地图<input id="minitoggle" type="checkbox" checked></label>
         <label class="toggle">日照投影<input id="shadowtoggle" type="checkbox" checked></label>
         <p>楼高含楼层换算和推测值，年份只显示有来源的记录。</p>
@@ -76,13 +82,14 @@
         <dt>天桥</dt><dd>「天桥入口」把你带到陆家嘴环形天桥的楼梯口。沿台阶上桥，再从另一处楼梯回到地面。</dd>
         <dt>观景</dt><dd>选择四座地标的外望视角。拖动俯仰，滚轮调整焦距。上海中心可切换三个高度。</dd>
         <dt>鸟瞰</dt><dd>左键旋转，右键或双指拖动平移。单击或轻触地图进入街面。点到建筑或水面时，会落到附近可走的位置。</dd>
+        <dt>空中与江面</dt><dd>图层可切换实时航迹、历史回放和黄浦船流。未收到实时航迹时，显示按机场跑道推算的航路。</dd>
         <dt>夜景</dt><dd>从外滩朝东看浦东，在时间栏对照 21:00 的轮廓亮化与 00:30 的室内透光。</dd>
         <dt>天气</dt><dd>选择「丁达尔」看云隙光与建筑阴影。夜间没有日光束，需把时间调到白天。</dd>
         <dt>检索</dt><dd>按 / 聚焦搜索，选中建筑或街道查看位置。Esc 关闭弹层或清除高亮。</dd>
       </dl>
       <hr />
       <h3>开放地理数据 · 非实测模型</h3>
-      <p>基于 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>。浦东陆家嘴与浦西外滩共用同一坐标、光照、天气和检索系统；边界为两份源地图的并集，并不覆盖整个上海。地标为参数化重建，部分建筑高度来自<a href="https://doi.org/10.3390/buildings16010093" target="_blank" rel="noopener">建筑研究</a>与<a href="https://doi.org/10.7910/DVN/3LTFEW" target="_blank" rel="noopener">遥感估算</a>。立面、光线、车流和观景视野为模拟，不代表实时交通、开放情况或测量结果。</p>
+      <p>基于 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>。浦东陆家嘴与浦西外滩共用同一坐标、光照、天气和检索系统；地图覆盖约 6.31 km² 的矩形地块。地标为参数化重建，部分建筑高度来自<a href="https://doi.org/10.3390/buildings16010093" target="_blank" rel="noopener">建筑研究</a>与<a href="https://doi.org/10.7910/DVN/3LTFEW" target="_blank" rel="noopener">遥感估算</a>。本图仅供游览，不作为交通或测量依据。</p>
       <a class="data-link" id="download-data" download="shanghai-waterfront-data.json">下载衍生地图数据 ↗</a>
     </dialog>
     <div id="veil" aria-hidden="true"></div>

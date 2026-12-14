@@ -2,7 +2,6 @@ import './site.css'
 import * as THREE from 'three'
 import { $, changed, notify, setupInterface } from './interface.js'
 import { batchCity, loadCity } from './city.js'
-import { createTraffic } from './traffic.js'
 import { createSearch } from './search.js'
 import { createNavigation } from './navigation.js'
 import { createLight } from './light.js'
@@ -37,14 +36,17 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const [{map:east,model},{assembleMap,createWaterfront}]=await Promise.all([loadCity(phase),import('./waterfront.js')])
+  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic}]=
+    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js')])
   phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
   const west=createWaterfront({renderScene:scene,light})
   const map=assembleMap(east,west)
   $('download-data').href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}))
   light.setMap(map)
-  const traffic=createTraffic(THREE,scene,map,model)
+  const traffic=createTraffic(THREE,scene,map,model,createFleetTemplates())
+  const fleet=createRiverFleet(scene,model,map)
+  const air=createAirTraffic(scene,map,$('air-status'))
   prepareSkywalk(model,map)
   const streetLamps=createStreetLamps(scene,model)
   const city=batchCity(scene,model,light,west.canopies)
@@ -56,7 +58,7 @@ async function start(){
   pearlPick.applyMatrix4(pearlSource.matrixWorld.clone().invert())
   pearlSource.add(pearlPick)
   pearlSource.updateMatrixWorld(true)
-  for(const [id,node] of west.buildingNodes)buildingNodes.set(id,node)
+  west.registerSelections(buildingNodes)
   const facades=createFacades({scene,map,buildingNodes})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
@@ -67,6 +69,26 @@ async function start(){
   const softness=createViewSoftness(renderer)
   const controls=setupInterface({map,nav,search,light,traffic,softness,
     warmSoftness:()=>softness.warm(scene,camera)})
+  const airLook=$('air-look'),airReplay=$('air-replay'), airLive=$('air-traffic')
+  const runwayMode=()=>air.useRunways ? air.useRunways() : air.setEnabled(false)
+  airLive.onchange=e=>e.target.checked?air.setEnabled(true):runwayMode()
+  runwayMode()
+  airReplay.onclick=async()=>{
+    if(air.stats.status==='replay'){
+      runwayMode();return
+    }
+    airLive.checked=false
+    if(!air.replay)return
+    await air.replay()
+    nav.go('tower')
+    for(let i=0;i<3;i++)nav.zoom(-.28)
+    air.update(camera,light.night(),nav.state().mode)
+    air.look?.(nav,camera)
+  }
+  $('river-traffic').onchange=e=>fleet.setEnabled?.(e.target.checked)
+  airLook.onclick=()=>{
+    if(!air.look?.(nav,camera))notify('当前没有可查看的民航航迹',2700)
+  }
   let quality=1,active=true
   function resize(){
     const w=canvas.clientWidth, h=Math.max(1,canvas.clientHeight)
@@ -92,7 +114,13 @@ async function start(){
     light.update(camera,mode,elapsed)
     pearl.update(light.night(),controls.getTime())
     streetLamps.update(light.night())
-    traffic.update(dt,light.night())
+    traffic.update(dt,light.night(),camera)
+    fleet.update(dt,light.night())
+    air.update(camera,light.night(),mode)
+    const hideAirLook=!air.stats.count
+    if(airLook.hidden!==hideAirLook)airLook.hidden=hideAirLook
+    const replaying=String(air.stats.status==='replay')
+    if(airReplay.getAttribute('aria-pressed')!==replaying)airReplay.setAttribute('aria-pressed',replaying)
     city.updateTrees(camera)
     facades.update(camera,light.night(),mode,controls.getTime())
     search.update(dt)
@@ -126,9 +154,9 @@ async function start(){
     weather:light.weatherState?.(),softness:{...softness.stats},
     assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
-    traffic:traffic.stats, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
+    traffic:traffic.stats, air:{...air.stats}, fleet:{...fleet.stats}, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
-    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map}
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map,air,fleet,traffic}
   }
   $('app').dataset.ready='true'
   requestAnimationFrame(loop)

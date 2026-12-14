@@ -14,7 +14,7 @@ try{
   const state=async()=>page.evaluate(()=>window.__ljz.state())
   await page.locator('[data-go=atlas]').click();await stable()
   await snap('atlas-final')
-  assert.equal((await state()).assets.buildings,1029)
+  assert.equal((await state()).assets.buildings,1437)
   assert.equal((await state()).assets.waterfront.heritage,25)
   const visibility=await page.evaluate(()=>{
     const groups=window.__ljz.scene.children.filter(x=>x.name.includes('batched heritage'))

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { sassoonStreet, palaceStreet, palaceCorners } from './nanjing.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import {heritageMaterial as mat, metricUV, kindFor} from './materials.js'
@@ -132,6 +133,19 @@ function recipeSurface(A,w,h,depth,def,side=false) {
     }
     molding(A,x,y-.075,front-.05,aw+frame*3.2,.18,.12,o.frame??trim)
     if(o.key) A.b(x,y+ah+frame*.79,front+.041,frame*1.45,frame*1.83,.13,trim)
+    // Fanlights terminate on the same quadratic as the aperture. Short radial
+    // joints articulate the archivolt while retaining the masonry opening.
+    if(type==='round'&&aw>1.32&&!o.infill&&def.address!=='12'){
+      const rise=Math.min(aw*.5,ah*.43),spring=y+ah-rise
+      const bar=o.mullion??metal
+      A.b(x,spring,glassZ+.073,aw,.078,.042,bar,'metal')
+      for(const sign of [-1,1])for(const t of [.26,.56,.81]){
+        const px=sign*aw*.5*(2*t-t*t),py=rise*(1-t*t)
+        A.line([x,spring,glassZ+.075],[x+px,spring+py,glassZ+.075],.022,bar,'metal')
+        const len=Math.hypot(px,py),scale=1+frame*.90/len
+        A.line([x+px,spring+py,front+.007],[x+scale*px,spring+scale*py,front+.007],.014,base)
+      }
+    }
     if(o.balcony) rail(u,bottom-.011,wu*1.39,.45,o.z??0)
     if(o.pediment) pediment(u,bottom+hu+.009,wu*1.34,.040,o.pediment,.35)
   }
@@ -899,15 +913,7 @@ record('19','w177998982','汇中饭店 · 和平饭店南楼','Palace Hotel / Sw
  for(const y of [.426,.765])upperIron(S,0,y,.96)
  pediment(0,.934,.43,.08,'curve')
  pilasters([-.456,-.218,.218,.456],.269,.668,.015,{color:trim,z:.21})
- const z=-1.96,x=w*.47,R=1.68
- A.cylinder(x,h+1.02,z,R,R,2.04,stone,'stone',8)
- for(let i=0;i<8;i++){
-   const t=i*Math.PI/4+Math.PI/8
-   A.add(cube,x+Math.sin(t)*1.575,h+1.0,z+Math.cos(t)*1.575,S.glass,'glass',.78,1.18,.105,t)
- }
- A.cylinder(x,h+2.1,z,1.79,1.72,.23,trim,'stone',8)
- A.cylinder(x,h+2.54,z,1.25,1.77,.67,0x634c44,'stone',8)
- },{side:{bays:15,floors:6,arched:true,street:'north',special:'Palace'},heightAbove:2.88})
+ },{side:{bays:15,floors:6,arched:true,street:'north',special:'Palace'},heightAbove:2.88,sources:[scholarly,'https://www.swatchgroup.com/en/companies-brands/landmarks/swatch-art-peace-hotel']})
 record('20','r2376366','和平饭店北楼 · 沙逊大厦','Fairmont Peace Hotel / Sassoon House',1929,'装饰艺术派',46.2,
  '三组各三竖窗、首层三大券、退台和分片铜绿锥顶',
  palette(0xb8a58a,0xd5c2a5,0x918470,0x347361,0x303739),S=>{
@@ -940,7 +946,7 @@ record('20','r2376366','和平饭店北楼 · 沙逊大厦','Fairmont Peace Hote
    A.line([u*r,y,z+k*s],[u*r*.018,y+17.58,z+k*s*.018],.045,0x548574,'metal')
  }
  A.cylinder(0,76.45,z,.066,.27,1.10,0xa68c5c,'metal')
- },{side:{bays:16,floors:9,arched:true,street:'south',special:'Sassoon'},heightAbove:30.8,sources:[scholarly,peaceSource],heightSource:'Shanghai municipal government: 77m total'})
+ },{side:{bays:16,floors:9,arched:true,street:'south',special:'Sassoon'},heightAbove:30.8,sources:[scholarly,peaceSource,'https://j.eastday.com/p/1599532987025258'],heightSource:'Shanghai municipal government: 77m total'})
 record('23','w177995050','中国银行大楼','Bank of China Building',1937,'装饰艺术与中式屋顶',51.7,
  '五轴通高深窗带、双翼、方门套、层叠窄檐与低坡青瓦顶',
  palette(0xbcb4a3,0xd5c9b1,0x908574,0x405550,0x2a3943),S=>{
@@ -1202,20 +1208,19 @@ function towardsFront(ring,e,threshold){
  }
  return out
 }
-function streetSideRecipe(S,style,alternate=false){
- const {A,w,h,stone,trim,base,bands,masonry,row,rail,pilasters,pediment,win}=S
+function streetSideRecipe(S,style){
+ if(style.special==='Palace')return palaceStreet(S)
+ if(style.special==='Sassoon')return sassoonStreet(S)
+ const {w,bands,masonry,row,base,stone,trim}=S
  const bays=Math.min(style.bays??8,Math.max(3,Math.round(w/2.9))), floors=style.floors??4
- const pitch=.80/floors, width=Math.min(.092,.66/bays)
- const wide=style.special==='Palace'||style.special==='Sassoon'
- const op=style.kind==='goth'?'goth':'round'
- masonry(.018,.209,7,style.special==='Palace'?stone:base,wide)
- if(style.special==='Palace')masonry(.226,.95,25,stone,false)
- bands(wide?[.038,.217,.355,.493,.631,.769,.890,.987]:[.046,.215,.852,.964,.996])
- for(let j=0;j<floors;j++)row(bays,.053+j*pitch,width,Math.min(pitch*.65,.14),j===0&&style.arched?op:(style.special==='Palace'&&j%2?'segment':'flat'),{dbl:wide,key:j===0,spread:.89})
- if(style.special==='Palace'){rail(-.27,.374,.23,.75);rail(.19,.636,.37,.72);pediment(-.27,.919,.23,.095,'curve')}
- if(style.special==='Sassoon'){
-   pilasters(seq(Math.min(18,bays+1),.954),.152,.732,.007,{z:.24,color:trim})
-   win(-.278,.028,.065,.142,'round',{dbl:true});A.b(-.275*w,h*.181,.45,w*.141,.29,.83,base)
+ const pitch=.754/Math.max(1,floors-1),width=Math.min(.091,.59/bays)
+ masonry(0,.212,10,base,true)
+ masonry(.212,.954,20,stone,false)
+ bands([.024,.211,.953,.995])
+ row(bays,.039,width*1.18,.145,style.arched?(style.kind==='goth'?'goth':'round'):'flat',{dbl:true,key:true,spread:.89})
+ for(let j=0;j<floors-1;j++){
+   const y=.225+j*pitch
+   row(bays,y+pitch*.115,width,pitch*.60,'flat',{frame:j===0?trim:stone,spread:.89})
  }
 }
 function sideFrames(b,front,d){
@@ -1269,7 +1274,7 @@ export function makeFrontline(data){
      // The upper riverfront shoulder does not extend over the entire hotel block.
      const retainedHoles=b.rings.slice(1).filter(r=>r.every(p=>transition+(p[0]-e.x)*e.nx+(p[1]-e.z)*e.nz>0.2))
      if(topRing.length>=3)shell(body,{rings:[topRing,...retainedHoles]},h-bulk,d.palette,bulk,rooftop)
-   }else shell(body,b,h,d.palette)
+   }else shell(body,b,h,d.palette,0,d.address==='19'?0x978c78:undefined)
    for(const id of d.extra??[]){
      const extra=byId.get(id)
      if(!extra)continue
@@ -1322,6 +1327,31 @@ export function makeFrontline(data){
    if(d.side)for(const side of sideFrames(ring,e,d)){
      const low=d.address==='20';const height=low?35.8:h
      putSurface(body,side,height,depth,d,S=>streetSideRecipe(S,low?{...d.side,floors:8}:d.side))
+   }
+   if(d.address==='19'){
+     const corners=new Workshop(body);palaceCorners(corners,ring,d);corners.finish()
+   }
+   if(d.address==='20'){
+     // Dress the 10.4m shoulder only where the upper volume survived clipping.
+     const retained=towardsFront(ring,e,43)
+     for(const edge of sides(retained)){
+       if(edge.nx>.91||edge.l<4)continue
+       const upper=putSurface(body,edge,h-35.8,depth,d,S=>{
+         S.masonry(0,1,11,S.stone,false);S.bands([.03,.92,.99])
+         const n=Math.max(1,Math.round(edge.l/3.6))
+         for(const y of [.103,.538])S.row(n,y,.51/n,.285,'flat',{dbl:true,spread:1-1/n})
+       })
+       upper.position.y=35.8
+     }
+     // The river and shopping-street fronts meet at two chamfered bays.
+     for(const edge of sides(ring)){
+       if(edge.nx<.60||edge.nx>.91||edge.x< -503)continue
+       putSurface(body,edge,35.8,depth,d,S=>{
+         S.masonry(0,.22,10,S.base,false);S.bands([.018,.215,.232,.941,.992])
+         S.win(0,.014,.67,.16,'round',{dbl:true,key:true})
+         for(let j=0;j<6;j++)S.win(0,.255+j*.115,.43,.078,'flat',{dbl:true})
+       })
+     }
    }
    const actualBox=new THREE.Box3().setFromObject(body)
    const top=+actualBox.max.y.toFixed(2)

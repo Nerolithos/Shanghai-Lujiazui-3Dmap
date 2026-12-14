@@ -42,6 +42,16 @@ cd ~/Documents/GitHub/Shanghai-Lujiazui-3Dmap && npm ci && npm run build && npm 
 
 拖动时间滑块到 **21:00** 或 **00:30**，可分别查看建筑轮廓亮化、深夜室内透光。可以从「外滩漫步」转身朝东隔江对照。现有路灯在两种夜间模式均点亮，日出后渐隐。灯光由模型时间控制，不代表现实亮灯时刻。
 
+### 地面车流
+
+道路上使用 11 套近远景车辆模板：上海风格公交、四色出租车及五类家用车轮廓，可近看透明车窗、座椅、扶手和车门。公交只分配到满足宽度和转弯约束的道路。车型、配色、运行与导出说明见 [上海街景车队](docs/street-fleet.md)。
+
+### 民航航迹和黄浦船流
+
+机场航路以开放跑道资料为基础推算；「图层 → 实时航迹」默认关闭。开启后从同源 `/api/flights` 读取 [adsb.lol（ODbL 1.0）](https://www.adsb.lol/docs/open-data/api) 已观测到的民航数据。位置和高度来自飞机回报，地面航迹角不等于机头真航向；优先采用几何高度，气压高度仅作为标明的近似。范围内没有足够新的观测时回到机场航路，不显示为实测航班。场景昼夜滑块不改变观测时钟。可手动选择独立的 ODbL 历史回放，它不参与实时数据刷新。黄浦江船流为按河道运动的演示，不接 AIS。详见 [航空数据与回放来源](docs/air-traffic.md)。图层另有 FlightAware 虹桥、浦东的机场页快捷链接，只跳转，不抓取。
+
+Cloudflare Pages 使用现有的 `npm run build` / `dist`，仅 `/api/flights` 会调用 Pages Function；Vite 本地预览也提供该路径。默认无钥匙，按 IP 的上游配额限制刷新；如有合适额度，可在 Pages 的服务器密钥设置中提供 `ADSB_LOL_API_KEY`，切勿写进前端。上海的接收站覆盖不保证。
+
 ### 观景高度
 
 这些是地标外景的虚拟视线。切换时隐藏所在塔楼外壳，防止镜头被不透明幕墙挡住；没有虚构室内布局，亦不等同于现场门票、实际开放时段或完整实景。
@@ -64,7 +74,7 @@ cd ~/Documents/GitHub/Shanghai-Lujiazui-3Dmap && npm ci && npm run build && npm 
 ## 模型、精度与许可
 
 - [可编辑 Blender 源场景](assets/Lujiazui.blend) · [含贴图的 glTF 二进制模型](assets/Lujiazui.glb) · [单栋来源清单](assets/building-provenance.csv) · [衍生数据库](assets/provenance.json) · [地标建模依据](assets/landmarks.md)。网页只依赖现成 GLB 与 JSON，不需要 Blender 或原建模脚本。
-- 范围 121.489°–121.512°E，31.228°–31.247°N。WGS84 局部线性近似，原点 121.5005°E、31.2375°N。米制坐标：地理数据向东、向北；Three.js 用东向、高度、负北向。地面与水位为相对标高。
+- 范围 121.48058°–121.512°E，31.228°–31.247°N。WGS84 局部线性近似，原点 121.5005°E、31.2375°N。米制坐标：地理数据向东、向北；Three.js 用东向、高度、负北向。地面与水位为相对标高。
 - 654 个建筑记录中，59 个采用公开高度或设计资料，65 个以楼层换算，198 个用遥感栅格粗估，332 个按类型、面积或相邻组团推断。可检索 150 条具名建筑与 60 组同名道路。地标主体、幕墙、屋顶和街景为参数化重建或示意，**不用于导航、工程或精密测量**。
 - 道路、轮廓、岸线及其衍生地理字段（含检索别名表）来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，遵循 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。网页的「数据说明」可下载衍生地图数据。保留署名与许可证链接。
 - Jian Zhang、Di Chen、Run-Jie Huang（2026），[Buildings 16(1), 93，表 2](https://doi.org/10.3390/buildings16010093)，CC BY 4.0，部分高度按名称与轮廓匹配。低层遥感估算：[Evolving Cityscape / Building Volume Panel](https://doi.org/10.7910/DVN/3LTFEW)，Harvard Dataverse，CC0。楼宇年代来源逐项见 [landmarkInfo](src/search-index.js)。
@@ -93,7 +103,7 @@ node tests/weather-browser.mjs
 
 `npm run dev -- --port 5175` 打开 <http://127.0.0.1:5175/>。默认仍在上海中心南广场；选择「外滩漫步」进入浦西，或选择「全景鸟瞰」查看两岸。搜索「浦发银行」「江海关」「中山东一路」可定位并高亮对应几何，楼顶标注沿用原有名称、高度和年代图层。
 
-两岸共用 WGS84 近似投影、黄浦江水面着色、天气、日夜、车流和导航。保留首排 25 栋按照片逐栋建模的建筑，以及 OSM 街区轮廓；江海关五个重合的附属体块归到同一建筑。背景窗户按建筑用途与轮廓排布，是视觉补全；缺失的高度与不可见面不是实测。范围为两份取样边界的并集，不能沿街步行跨越黄浦江。
+两岸共用 WGS84 近似投影、黄浦江水面着色、天气、日夜、车流和导航。保留首排 25 栋按照片逐栋建模的建筑，以及 OSM 街区轮廓；江海关五个重合的附属体块归到同一建筑。背景窗户按建筑用途与轮廓排布，是视觉补全；缺失的高度与不可见面不是实测。两岸共用约 6.31 km² 的矩形地块，含 1,437 个建筑与地标条目（纪念塔三柱合并为一处）；浦西补入有开源轮廓的街区，不推算未记录的轮廓。不能沿街步行跨越黄浦江。
 
 The local preview uses one coordinate system, river, weather, traffic, and searchable index for both banks. The 25 modeled historic façades retain their individual geometry and material maps. Background windows are illustrative; untagged heights and unseen architectural details are not surveyed data.
 
@@ -104,3 +114,10 @@ The local preview uses one coordinate system, river, weather, traffic, and searc
 鸟瞰时单击街面即可在该处开始漫步；拖动仍用于旋转/平移。底部或左侧的「天桥入口」通往浦东环桥的桥下楼梯，可走上桥，与桥下道路分层。日落后，外滩沿江立面与河面加入暖橙泛光和倒影；平日夜间亮灯为视觉模拟，并非实时灯光状态。东方明珠球体以交错三角玻璃面和金属构件表达，保留观光带。
 
 天气新增「丁达尔」：白天云层间的光束使用场景深度与太阳阴影，近处建筑能够截断光束；「朝向云隙光」可快速找到观察角度。夜间不渲染日光束。
+
+
+### 浦西建筑细化
+
+外白渡桥按双跨实桥资料重建桁架、主墩及木步道；两侧步道可连续走上并走下。外滩中心按业主平面图与多角度照片重建主塔、威斯汀两翼和冠顶。人民英雄纪念塔保留三塔和纪念广场整体，依资料定高 60 m；浮雕采用原创示意，不复制历史画面。
+
+优先校正现有资料能确认的楼高与退台，再按地段、建设时期和楼型处理幕墙、转角、底层店面与窗格。普通楼以 OSM 轮廓及可得高度/层数为准；缺资料的细部为视觉推定。外白渡桥可从检索定位，其他地标可直接搜中文名。

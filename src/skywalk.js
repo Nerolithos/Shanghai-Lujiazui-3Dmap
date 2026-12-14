@@ -1,6 +1,7 @@
 // Coordinates are metres east/north. Use the source export's OSM centrelines,
 // widths and levels; the 9 m deck is an illustrative elevation, not a survey.
 import * as T from 'three'
+import { createWaibaiduWalk } from './waibaidu-walk.js'
 
 const RING='w48876367', ACCESS='w166125936'
 const atGrade=.18, clearance=.28, cell=12
@@ -103,6 +104,7 @@ export function skywalkNetwork(map) {
 
 export function createSkywalk(map,ground){
   const {lines,nearby,pillars}=skywalkNetwork(map)
+  const waibaidu=createWaibaiduWalk(map)
   const approach=lines.find(r=>r.id===ACCESS)
   const start=approach?.pts.at(-1),v=approach?.parts.at(-1).v
   const entrance=start?{xy:[start[0]+v[0]*3,start[1]+v[1]*3],bearing:Math.atan2(-v[0],-v[1])*180/Math.PI,lookUp:17}:null
@@ -118,6 +120,8 @@ export function createSkywalk(map,ground){
   }
   function surface(x,y,prior) {
     if(!ground.covered(x,y))return null
+    const west=waibaidu.surface(x,y,prior)
+    if(west&&!ground.blocked(x,y,west.h+.15))return west
     const h=prior?.h??atGrade
     let next=null
     for(const r of nearby(x,y)){

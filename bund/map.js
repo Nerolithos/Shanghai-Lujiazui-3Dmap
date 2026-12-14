@@ -1,4 +1,7 @@
+import { installPedestrianMall } from './nanjing.js'
 import * as T from 'three';
+import {createWaibaidu,waibaiduWays} from './waibaidu.js'
+import { wallTop, roofcraft } from './roofcraft.js'
 import { heritageMaterial, metricUV } from './materials.js';
 
 export const colorSeed = s => Array.from(String(s)).reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,31)>>>0;
@@ -45,7 +48,7 @@ function mergeTriangleParts(parts) {
  if(arrays.uv.length===arrays.position.length/3*2)g.setAttribute('uv',new T.Float32BufferAttribute(arrays.uv,2));
  return g;
 }
-export function createContext(data,{skip=new Set(),frontline=null,preview=true,drawGround=true,drawWater=true,roadIds=null,addTree=null}={}) {
+export function createContext(data,{skip=new Set(),frontline=null,preview=true,drawGround=true,drawWater=true,roadIds=null,addTree=null,night=null,massingHidden=new Set(),roofExclusions=new Set()}={}) {
  const g=new T.Group();g.name='The Bund - OSM context and heritage façades';
  const outline=Array.isArray(data.boundary?.[0]?.[0])?data.boundary:[data.boundary];
  if(drawGround&&goodRings(outline))g.add(mesh(poly(outline,.6),ground,-.6));
@@ -59,8 +62,10 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
  }
  if(tex.children.length)g.add(tex);
  const rs=new Map();
+ const hasWaibaidu=data.roads?.some(r=>r.id==='w27498117');
  for(const row of data.roads||[]) {
   if(roadIds&&!roadIds.has(row.id))continue;
+  if(waibaiduWays.has(row.id)&&hasWaibaidu)continue;
   const line=row.line;if(!Array.isArray(line)||line.length<2)continue;
   const kind=row.kind||'service', tags=row.tags||{};
   if(tags.tunnel==='yes'||tags.location==='underground')continue;
@@ -91,9 +96,10 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
   if(skip.has(id)||(row.osmType&&skip.has(row.osmType[0]+id))||!goodRings(row.rings))continue;
   const h=Number(row.height);if(!Number.isFinite(h)||h<.9)continue;
   const j=colorSeed(id)%tones.length;
-  const g=poly(row.rings,h);metricUV(g,tones[j],(colorSeed(row.id)>>>8)%17);
+  const g=poly(row.rings,wallTop(row));metricUV(g,tones[j],(colorSeed(row.id)>>>8)%17);
   const o=mesh(g,[caps[j],tones[j]]);
   o.castShadow=h>=8;o.name=row.name||('OSM '+id);o.userData={building:true,id,name:row.name||null,height:h,heightSource:row.heightSource||row.height_source||'',tags:row.tags||{}};buildings.push(o);
+  if(massingHidden.has(id))continue; // retain the collision/selection source, not its rendering
   if(!preview)rows.add(o);
   else for(const part of o.geometry.groups){
    const mat=o.material[part.materialIndex], geom=new T.BufferGeometry();
@@ -111,13 +117,15 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
   const o=mesh(mergeTriangleParts(parts),mat);o.castShadow=true;(approximate?placeholders:rows).add(o);
  }
  if(preview)rows.add(placeholders);
- g.add(rows);decorate(data,g,addTree);if(frontline)g.add(frontline);
- return {group:g,water:tex,buildings,placeholders,roadMeshes:rs};
+ const craftedRoofs=roofcraft(data.buildings.filter(b=>!skip.has(b.id)&&!roofExclusions.has(b.id)),g,night);
+ g.add(rows);decorate(data,g,addTree,night);if(frontline)g.add(frontline);
+ return {group:g,water:tex,buildings,placeholders,roadMeshes:rs,craftedRoofs};
 }
 
 // Landscape strips follow the mapped west bank. Plant spacing and small
 // structures are visual interpretation, not an inventory of individual trees.
-function decorate(data,g,addTree) {
+function decorate(data,g,addTree,night) {
+ installPedestrianMall(data,g);
  const river=(data.water||[]).find(w=>String(w.id).startsWith('w71118583'))||(data.water||[])[0];
  const bank=river?.rings?.[0];
  if(bank?.length>10){
@@ -150,6 +158,7 @@ function decorate(data,g,addTree) {
     const [x,z]=line[i]; const n=colorSeed('westbank'+i);
     if(n%9===0)continue;
     const h=4.6+(n%27)*.07,r=h*.30;const xx=x-11+((n>>8)&3)*.4;
+    if(Math.hypot(xx+338.178,z+750.797)<28)continue; // memorial plaza
     if(addTree){addTree(xx,z,h,n%8,n);continue;}
     stamp(sourceTrunk,bark,xx,(h*.66)/2,z,1,h*.66,1);
     stamp(sourceLeaves,foliage[n%4],xx,h*.81,z,r,r*.84,r*.93);
@@ -159,32 +168,6 @@ function decorate(data,g,addTree) {
    sourceTrunk.dispose();sourceLeaves.dispose();g.add(strips);
   }
  }
- const bridge=data.roads?.find(r=>r.id==='w27498117'||r.name==='外白渡桥');
- if(bridge?.line?.length>=2){
-  const bridgeNode=new T.Group();bridgeNode.name='外白渡桥｜OSM alignment, interpreted steel truss';
-  const [a,b]=[bridge.line[0],bridge.line.at(-1)];
-  const l=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;
-  const steel=flat('#717b75',.59), concrete=flat('#949485');const beams=[];
-  function at(s,side,y){return new T.Vector3(a[0]+dx*s-dz*side,y,a[1]+dz*s+dx*side);}
-  function beam(p,q,w){
-    const d=q.clone().sub(p);const geom=new T.BoxGeometry(w,d.length(),w);
-    const orient=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
-    geom.applyQuaternion(orient).translate(...p.clone().add(q).multiplyScalar(.5));beams.push(geom);
-  }
-  bridgeNode.add(mesh(ribbon(bridge.line,16.7,2.63),concrete));
-  for(const sign of [-1,1]){
-   const x=sign*7.32, y=3.25;
-   const peak=[0,.55,.88,1,1,.88,.55,0];
-   for(let i=0;i<peak.length;i++){
-    const s=i*l/(peak.length-1),h=y+4.9*peak[i];if(i===0)continue;
-    const prev=(i-1)*l/(peak.length-1),ph=y+4.9*peak[i-1];
-    beam(at(prev,x,ph),at(s,x,h),.31);
-    beam(at(prev,x,y),at(s,x,y),.31);
-    if(h>y+.2)beam(at(s,x,y),at(s,x,h),.22);
-    if(i>1&&i<peak.length-1)beam(at(prev,x,ph),at(s,x,y),.18);
-    if(i>=2&&i<=5)beam(at(s,-x,h),at(s,x,h),.16);
-   }
-  }
-  const structure=mesh(mergeTriangleParts(beams),steel);structure.castShadow=true;bridgeNode.add(structure);g.add(bridgeNode);
- }
+ const bridge=createWaibaidu(data.roads||[],night)
+ if(bridge)g.add(bridge)
 }

@@ -20,7 +20,7 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
   let walk={...origin},mode='walk',level=0,yaw=origin.bearing,pitch=origin.pitch,fov=76,distance=1000,searchTarget=null
   let previousTouch=null,showMessage=true, district=""
   const [west,south,east,north]=map.bounds
-  const walkingLabel=()=>floor ? (floor.stairs?'步行天桥 · 楼梯':floor.id==='w48876367'?'陆家嘴环形天桥':'浦东 · 步行天桥') :
+  const walkingLabel=()=>floor ? (floor.id==='waibaidu'?'外白渡桥 · 人行步道':floor.stairs?'步行天桥 · 楼梯':floor.id==='w48876367'?'陆家嘴环形天桥':'浦东 · 步行天桥') :
     atStairs ? '陆家嘴环形天桥 · 入口' : Math.hypot(walk.x-origin.x,walk.y-origin.y)<135 ? "上海中心 · 南广场" : walk.x< -1120 ? "外滩 · 黄浦江畔" : "陆家嘴街区"
   const veil=document.getElementById('veil')
   const mobile=()=>innerWidth<780

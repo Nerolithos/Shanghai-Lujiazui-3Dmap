@@ -1,3 +1,4 @@
+import { localFlights } from './src/local-flights.mjs'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
@@ -30,7 +31,7 @@ function geography() {
   }
 }
 export default defineConfig({
-  base: './', plugins: [geography()], publicDir: false,
+  base: './', plugins: [geography(),localFlights()], publicDir: false,
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
   build: { target: 'es2022', chunkSizeWarningLimit: 950 }

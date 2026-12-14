@@ -169,3 +169,7 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
 }
 
 #view-shafts{margin-top:11px;padding:7px 10px;color:var(--jade);border:1px solid var(--faint);font-size:12px}
+
+.air-source{margin:.23rem 0 .68rem;color:#495b56;font-size:.71rem;line-height:1.35}.air-source a{color:inherit;text-decoration:underline;text-underline-offset:.15em}#air-look,#air-replay{border:1px solid #839992;border-radius:6px;padding:.35rem .65rem;margin-bottom:.4rem}
+
+#air-replay[aria-pressed=true]{background:#174d44;color:#fff;border-color:#174d44}

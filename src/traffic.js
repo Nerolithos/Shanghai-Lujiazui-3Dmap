@@ -1,3 +1,4 @@
+import {fleetAttributes,fleetSurface,splitFleetDetail} from './fleet-finish.js';
 // Illustrative traffic on the mapping snapshot, not live counts or navigation.
 // XY here is east/north. Only the renderer converts north to negative scene Z.
 const ROAD = /^(?:motorway|trunk|primary|secondary|tertiary|unclassified|residential)(?:_link)?$/;
@@ -190,7 +191,7 @@ function at(route,s,out) {
 function makeFleet(routes,prototypes) {
   let seed=93617;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const kinds={car:[],truck:[],bus:[]};
+  const kinds={car:[],taxi:[],truck:[],bus:[]};
   for (const p of prototypes) kinds[p.kind].push(p);
   const count=routes.reduce((sum,r)=>sum+r.length,0);
   const spacing=Math.max(79,count/700);
@@ -201,12 +202,13 @@ function makeFleet(routes,prototypes) {
     const phase=random(),step=route.length/n,cars=[];
     for (let i=0;i<n;i++) {
       const chance=route.wide ? random() : 1;
-      let variants=chance<.032 ? kinds.truck : chance<.103 ? kinds.bus : kinds.car;
+      const cityChoice=random();
+      let variants=chance<.032 ? kinds.truck : chance<.135 ? kinds.bus : cityChoice<.19 ? kinds.taxi : kinds.car;
       if (!variants.length) variants=kinds.car.length ? kinds.car : prototypes;
       const prototype=variants[Math.floor(random()*variants.length)];
       const s=(step*(i+phase+.44*(random()-.5))+route.length)%route.length;
       const car={prototype,index:prototype.count++,route,s,pace,v:pace,
-        length:prototype.kind==='car'?4.54:10.9};
+        length:prototype.length??(prototype.kind==='car'||prototype.kind==='taxi'?4.54:10.9),detailed:false};
       cars.push(car);fleet.push(car);
     }
     // Pair only successive cars, including the cyclic seam. Keep gap on
@@ -280,14 +282,14 @@ function bake(THREE,node) {
   return geometry;
 }
 
-function findVehicles(THREE,model) {
+function findVehicles(THREE,model,keep) {
   model.updateMatrixWorld(true);
   const groups=new Map(),sources=[];
   function walk(node) {
     const tag=vehicleName.exec(node.userData.name || node.name);
     if (!tag) {for (const item of node.children) walk(item);return;}
     const key=tag[1]+tag[2];
-    if (!groups.has(key)) {
+    if ((!keep||keep.has(tag[1].toLowerCase()))&&!groups.has(key)) {
       const geometry=bake(THREE,node);
       if (geometry) groups.set(key,{key,kind:tag[1].toLowerCase(),geometry,count:0});
     }
@@ -297,24 +299,17 @@ function findVehicles(THREE,model) {
   return {sources,prototypes:Array.from(groups.values())};
 }
 
-function installFade(material) {
-  // Repeat an open route only with the car fully dissolved. A screen-door
-  // edge avoids alpha sorting artifacts between the cab glass and chassis.
-  material.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float approach; varying float vApproach;\n'+
-      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vApproach = approach;');
-    shader.fragmentShader='varying float vApproach;\n'+shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n if(vApproach < 1. && fract(dot(floor(gl_FragCoord.xy), vec2(0.75487767,0.56984029))) >= vApproach) discard;');
-  };
-}
-
-export function createTraffic(THREE,scene,map,model) {
+export function createTraffic(THREE,scene,map,model,templates=[]) {
   const routes=trafficRoutes(map);
-  const {sources,prototypes}=findVehicles(THREE,model);
+  const keep=templates.length ? new Set(['car','bus','truck']) : null;
+  if(keep)for(const p of templates)keep.delete(p.kind);
+  const {sources,prototypes:legacy}=findVehicles(THREE,model,keep);
+  const prototypes=[...legacy,...templates.map(p=>({...p,count:0}))];
   const fleet=prototypes.length ? makeFleet(routes,prototypes) : [];
-  const root=new THREE.Group();root.name='Pudong • Road traffic';
-  const body=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.47});
-  installFade(body);
+  const root=new THREE.Group();root.name='Shanghai • Road traffic';
+  const lightLevel={value:0};
+  const body=fleetSurface(THREE,lightLevel);
+  const glass=fleetSurface(THREE,lightLevel,{glass:true});
   function instances(geometry,material,count,name) {
     const mesh=new THREE.InstancedMesh(geometry,material,count);
     mesh.name=name;
@@ -327,8 +322,27 @@ export function createTraffic(THREE,scene,map,model) {
     if (!p.count) continue;
     p.fade=new THREE.InstancedBufferAttribute(new Float32Array(p.count),1);
     p.fade.setUsage(THREE.DynamicDrawUsage);
-    p.geometry.setAttribute('approach',p.fade);
+    fleetAttributes(THREE,p.geometry).setAttribute('approach',p.fade);
     p.mesh=instances(p.geometry,body,p.count,'Traffic / '+p.key);
+    if(p.detailGeometry){
+      const parts=splitFleetDetail(THREE,p.detailGeometry);
+      if(parts.body){
+        // Fixed capacity, reused every frame; only vehicles near the view
+        // get the high mesh. The low draw never draws those same vehicles.
+        p.capacity=Math.min(p.count,24);
+        p.detailFade=new THREE.InstancedBufferAttribute(new Float32Array(p.capacity),1);
+        p.detailFade.setUsage(THREE.DynamicDrawUsage);
+        parts.body.setAttribute('approach',p.detailFade);
+        p.detail=instances(parts.body,body,p.capacity,'Traffic close / '+p.key);
+        p.detail.receiveShadow=true;
+        p.detail.count=0;
+        if(parts.windows){
+          parts.windows.setAttribute('approach',p.detailFade);
+          p.glass=instances(parts.windows,glass,p.capacity,'Traffic glass / '+p.key);
+          p.glass.count=0;
+        }
+      }
+    }
   }
   if (fleet.length) {
     for (const {node} of sources) {
@@ -341,15 +355,40 @@ export function createTraffic(THREE,scene,map,model) {
   const lamps=instances(new THREE.BoxGeometry(1,1,1),bulbs,fleet.length*4,'Traffic / lights');
   const warm=new THREE.Color(0xffebbd),red=new THREE.Color(0xf34732);
   for (let i=0;i<fleet.length*4;i++) lamps.setColorAt(i,i%4<2 ? warm : red);
+  const contactAlpha=new THREE.InstancedBufferAttribute(new Float32Array(fleet.length),1);
+  let contact=null;
+  if(templates.length&&fleet.length){
+    const geo=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+    geo.setAttribute('contactAlpha',contactAlpha);
+    const shader=new THREE.ShaderMaterial({uniforms:{uNight:lightLevel},
+      transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3,
+      vertexShader:`
+        attribute float contactAlpha;varying float vFade;varying vec2 vUv;
+        void main(){vFade=contactAlpha;vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}
+      `,
+      fragmentShader:`
+        uniform float uNight; varying float vFade;varying vec2 vUv;
+        void main(){
+          vec2 f=abs(vUv);float r=pow(f.x,3.8)+pow(f.y,2.1);
+          float strength=(1.-smoothstep(.19,.94,r))*vFade*mix(.35,.21,uNight);
+          gl_FragColor=vec4(.013,.018,.023,strength);
+        }
+      `});
+    contact=instances(geo,shader,fleet.length,'Traffic / contact shadow');
+    contact.renderOrder=-10;
+  }
   const transform=new THREE.Object3D(),lamp=new THREE.Matrix4(),matrix=new THREE.Matrix4();
   const ahead={},behind={},point={};
   let enabled=true,night=0,time=0,disposed=false;
+  const stats={vehicles:fleet.length,routes:routes.length,templates:prototypes.length,detailed:0,glass:0,types:{},
+    sources:sources.length,signals:routes.reduce((sum,r)=>sum+r.stops.length,0)};
+  for(const p of prototypes)stats.types[p.kind]=(stats.types[p.kind]||0)+p.count;
   function setNight(value) {
     night=clamp(Number(value)||0,0,1);
     lamps.visible=night>.025;
-    bulbs.color.setScalar(night);
+    bulbs.color.setScalar(night); lightLevel.value=night;
   }
-  function update(dt=0,nightAmount=night) {
+  function update(dt=0,nightAmount=night,camera=null) {
     if (!enabled || disposed || !fleet.length) return;
     setNight(nightAmount);
     let remaining=clamp(dt,0,.5);
@@ -357,8 +396,12 @@ export function createTraffic(THREE,scene,map,model) {
       const step=Math.min(.05,remaining);
       time+=step;integrate(fleet,step,time);remaining-=step;
     }
+    const eye=camera?.position;
+    const nearby=eye&&eye.y<90;
+    for(const p of prototypes)p.used=0;
+    stats.detailed=stats.glass=0;
     for (let i=0;i<fleet.length;i++) {
-      const {s,route,prototype:p,index,length}=fleet[i];
+      const c=fleet[i],{s,route,prototype:p,index,length}=c;
       const wheelbase=length*.38;
       at(route,s,point);at(route,s+wheelbase,ahead);at(route,s-wheelbase,behind);
       const fade=route.closed ? 1 : clamp((Math.min(s,route.length-s)-7)/13,0,1);
@@ -367,15 +410,35 @@ export function createTraffic(THREE,scene,map,model) {
       transform.rotation.set(0,Math.atan2(dy,dx),Math.atan2(ahead.h-behind.h,Math.hypot(dx,dy)),'YXZ');
       transform.updateMatrix();
       p.mesh.setMatrixAt(index,transform.matrix);
-      p.fade.setX(index,fade);
+      if(contact){
+        lamp.makeScale(length*.59,1,(p.width??(p.kind==='truck'?2.5:1.88))*.71);
+        lamp.setPosition(0,.019,0);
+        matrix.multiplyMatrices(transform.matrix,lamp);
+        contact.setMatrixAt(i,matrix);
+        contactAlpha.setX(i,fade);
+      }
+      const r=c.detailed?59:51;
+      const close=!!(p.detail&&nearby&&fade>.01&&stats.detailed<52&&p.used<p.capacity&&
+        (eye.x-point.x)**2+(eye.z+point.y)**2+(eye.y-point.h)**2<r*r);
+      p.fade.setX(index,close?0:fade);
+      c.detailed=close;
+      if(close){
+        const j=p.used++;
+        p.detail.setMatrixAt(j,transform.matrix);
+        p.glass?.setMatrixAt(j,transform.matrix);
+        p.detailFade.setX(j,fade);
+        stats.detailed++;
+        if(p.glass)stats.glass++;
+      }
       if (!lamps.visible) continue;
-      const car=p.kind==='car',truck=p.kind==='truck';
+      const car=p.kind==='car'||p.kind==='taxi',truck=p.kind==='truck';
       for (let j=0;j<4;j++) {
         const front=j<2;
         const x=front ? (car?2.262:truck?5.46:5.32) : (car?-2.272:truck?-5.47:-5.302);
         const y=car ? (front ? .63 : .71) : .853;
         lamp.makeScale(.105*fade,(front ? .149 : .126)*fade,(car ? .385 : .451)*fade);
-        lamp.setPosition(x,y,(j%2?1:-1)*(car ? .574 : .882));
+        const fitted=p.lampPoints?.[front?'front':'rear'];
+        lamp.setPosition(fitted?.[0]??x,fitted?.[1]??y,(j%2?1:-1)*(fitted?.[2]??(car?.574:.882)));
         matrix.multiplyMatrices(transform.matrix,lamp);
         lamps.setMatrixAt(i*4+j,matrix);
       }
@@ -383,8 +446,15 @@ export function createTraffic(THREE,scene,map,model) {
     for (const p of prototypes) if (p.mesh) {
       p.mesh.instanceMatrix.needsUpdate=true;
       p.fade.needsUpdate=true;
+      if(p.detail){
+        for(const m of [p.detail,p.glass])if(m){
+          m.count=p.used;m.visible=p.used>0;m.instanceMatrix.needsUpdate=true;
+        }
+        p.detailFade.needsUpdate=true;
+      }
     }
     if (lamps.visible) lamps.instanceMatrix.needsUpdate=true;
+    if(contact){contact.instanceMatrix.needsUpdate=true;contactAlpha.needsUpdate=true;}
   }
   function setEnabled(value) {
     enabled=Boolean(value);
@@ -398,11 +468,15 @@ export function createTraffic(THREE,scene,map,model) {
       node.visible=visible;
       node.traverse(child=>{delete child.userData.trafficSource;});
     }
-    for (const p of prototypes) {p.mesh?.dispose();p.geometry.dispose();}
-    lamps.dispose();lamps.geometry.dispose();bulbs.dispose();body.dispose();
+    for(const p of prototypes){
+      p.mesh?.dispose();p.geometry.dispose();
+      p.detail?.dispose();p.detail?.geometry.dispose();
+      p.glass?.dispose();p.glass?.geometry.dispose();
+      p.detailGeometry?.dispose();
+    }
+    lamps.dispose();lamps.geometry.dispose();bulbs.dispose();body.dispose();glass.dispose();
+    if(contact){contact.dispose();contact.geometry.dispose();contact.material.dispose();}
   }
-  const stats={vehicles:fleet.length,routes:routes.length,templates:prototypes.length,
-    sources:sources.length,signals:routes.reduce((sum,r)=>sum+r.stops.length,0)};
   update(0,0);
-  return {update,setEnabled,setNight,dispose,stats};
+  return {update,setEnabled,setNight,dispose,stats,root};
 }

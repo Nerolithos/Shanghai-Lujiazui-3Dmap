@@ -23,7 +23,9 @@ def ring(seq): return [[round(x,4),round(y,4)] for x,y in seq]
 def packs(g): return [{'outline':ring(p.exterior.coords),'holes':[ring(r.coords) for r in p.interiors]} for p in polys(g)]
 east_area = box(*east['bounds'])
 west_area = from_west([west['boundary']])
-region = east_area.union(west_area)
+region = east_area.union(west_area).simplify(1e-5)
+assert abs(region.envelope.area - region.area)<.01, "two-bank extent is not rectangular"
+region=region.envelope
 east_river = unary_union([polygon(w) for w in east['water'] if w['class']=='river'])
 wet = []
 for w in west['water']:
@@ -50,12 +52,11 @@ for w in west['buildings']:
     center = p.centroid
     records[w['id']] = {**outlines[0],'other_outlines':outlines[1:],'xy':[round(center.x,4),round(center.y,4)],
                         'footprint_m2':round(p.area,1)}
-east_roads = {r['id'].split(':')[0] for r in east['roads']}
 bridges = []
 roads=[]
 for r in west['roads']:
     t = r.get('tags',{})
-    if t.get('tunnel')=='yes' or t.get('location')=='underground' or r['id'].split(':')[0] in east_roads: continue
+    if t.get('tunnel')=='yes' or t.get('location')=='underground': continue
     pts=list(map(xy,r['line']))
     line=LineString(pts)
     if t.get('bridge')=='yes' and line.intersects(west_water):

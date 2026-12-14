@@ -1,4 +1,5 @@
 import {sites} from './geography.js'
+import {sunPosition} from './light.js'
 export const $=id=>document.getElementById(id)
 const symbols={
   weather:'M3 15a4 4 0 0 1 4-4h1a5 5 0 0 1 9.5 1.5A3.5 3.5 0 1 1 18.5 19H7a4 4 0 0 1-4-4ZM8 3v2M3.3 6.1l1.4 1.4M13 5l-1.4 1.4',
@@ -12,6 +13,8 @@ const symbols={
   sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2M1 12h2M12 21v2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   moon:'M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12Z',
   walk:'M15 4a1.9 1.9 0 1 1-3.8 0A1.9 1.9 0 1 1 15 4ZM4 12l3-4 5-1 3 4 5 1M12 7l-2 7 4 2 2 6M10 14l-2 5-5 2',
+  skywalk:'M3 20h3v-4h4v-4h4V8h7M4 10h4m1-4h10m1 2v12M3 20h18',
+  bund:'M2 21h20M5 21v-9h14v9M4 12l8-4 8 4M10 8V5h4v3M9 14v5m3-5v5m3-5v5',
   atlas:'M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Zm6-3v13m6-10v13'
 }
 const icons={
@@ -33,10 +36,10 @@ export function notify(text,ms=4400) {
   hiding=setTimeout(()=>$('hint').classList.remove('show'),ms)
 }
 
-export function changed({mode,text,sub,level,levels}) {
+export function changed({mode,text,sub,level,levels,westWalk,onSkywalk}) {
   $('app').dataset.view=mode
   $('kicker').textContent=sub;$('place').textContent=text
-  for(const b of document.querySelectorAll('[data-go]'))b.setAttribute('aria-pressed',b.dataset.go===mode)
+  for(const b of document.querySelectorAll('[data-go]'))b.setAttribute('aria-pressed',b.dataset.go===(westWalk?"bund":onSkywalk?"skywalk":mode))
   const switcher=$('level-switch')
   switcher.hidden=!(levels?.length>1)
   switcher.innerHTML=switcher.hidden?'':levels.map(([name,h],i)=>'<button data-level="'+i+'" aria-pressed="'+(i===level)+'" title="'+name+' · '+h+' m">'+name.split(' ')[0]+'</button>').join('')
@@ -52,7 +55,8 @@ function makeMap(map,nav) {
     g.beginPath();g.moveTo(X(p[0][0]),Y(p[0][1]))
     for(const pt of p.slice(1))g.lineTo(X(pt[0]),Y(pt[1]))
   }
-  g.fillStyle='#e2e0d1';g.fillRect(0,0,W,H)
+  g.fillStyle='#c9d2cd';g.fillRect(0,0,W,H)
+  for(const r of map.domain||[]){path(r.outline);g.fillStyle='#e2e0d1';g.fill()}
   for(const l of map.land) {
     if(['grass','park','forest','garden','wood'].includes(l.class)){
       path(l.outline);g.fillStyle='#a6c6a3';g.fill()
@@ -92,15 +96,17 @@ function makeMap(map,nav) {
 }
 
 export function setupInterface({map,nav,search,light,traffic,softness,warmSoftness}) {
-  const walk={title:'街道漫步'},atlas={title:'全景鸟瞰'}
-  const rows=Object.entries({walk,...sites,atlas})
+  const walk={title:'浦东漫步'},atlas={title:'全景鸟瞰'}
+  const bund={title:'外滩漫步'}
+  const skywalk={title:'天桥入口',text:'陆家嘴环形天桥入口'}
+  const rows=Object.entries({walk,bund,skywalk,...sites,atlas})
   for(const [k,v] of rows) {
     const btn=document.createElement('button')
     btn.title=v.text||v.title;btn.dataset.go=k
     const sep=document.createElement('div');sep.className='viewgap'
     if(k==='tower'||k==='atlas')$('views').append(sep)
     btn.innerHTML='<span class="ico">'+svg(k)+'</span><span class="vn">'+v.title+'</span>'
-    btn.onclick=()=>{nav.go(k);notify(k==='atlas'?'拖动旋转  ·  右键平移  ·  双击街面落地':k==='walk'?'拖动转向  ·  WASD 行走':'拖动环顾  ·  滚轮调整焦距',2450)}
+    btn.onclick=()=>{nav.go(k, k==='walk'?{reset:true}:{});notify(k==='atlas'?'拖动旋转  ·  右键平移  ·  单击街面落地':k==='skywalk'?'环形天桥入口  ·  沿台阶上桥':(k==='walk'||k==='bund')?(matchMedia('(pointer:coarse)').matches?'左侧摇杆行走  ·  拖动环顾':'拖动转向  ·  WASD 行走'):'拖动环顾  ·  滚轮调整焦距',2450)}
     $('views').append(btn)
   }
   $('level-switch').onclick=e=>{if(e.target.dataset.level)nav.setLevel(Number(e.target.dataset.level))}
@@ -136,14 +142,17 @@ export function setupInterface({map,nav,search,light,traffic,softness,warmSoftne
   const weatherNotes = {
     clear:'晴天保留自然散射。远景柔化不改变云层遮挡。',
     cloudy:'移动的低云可能盖住高楼。云隙中有时能看到光束。',
-    rain:'雨丝和潮湿路面会随天气渐变。'
+    rain:'雨丝和潮湿路面会随天气渐变。',
+    shafts:'太阳从云隙投下光束。建筑在光束中留下阴影；夜间不发光。'
   }
   function setWeather(mode) {
     if(!Object.hasOwn(weatherNotes,mode))return
-    light.setWeather(mode)
+    if(!light.setWeather(mode))return false
     for(const b of $('weather-modes').children)b.setAttribute('aria-pressed',b.dataset.weather===mode)
     $('weather-button').classList.toggle('active',mode!=='clear')
     $('weather-note').textContent=weatherNotes[mode]
+    $('view-shafts').hidden=mode!=='shafts'
+    return true
   }
   function setSoftness(value) {
     const n=Math.max(0,Math.min(100,value))
@@ -153,7 +162,25 @@ export function setupInterface({map,nav,search,light,traffic,softness,warmSoftne
     $('distance-value').textContent=text
     softness.set(n*.01)
   }
-  $('weather-modes').onclick=e=>setWeather(e.target.dataset.weather)
+  $('weather-modes').onclick=e=>{
+    const mode=e.target.closest('[data-weather]')?.dataset.weather
+    if(!setWeather(mode))return
+    if(mode==='shafts'){
+      const preview=minutes<7*60||minutes>17*60
+      if(preview){play(false);setTime(16.15)}
+      notify(preview?'已切到下午，向阳光方向看云隙光':'在白天向阳光方向看云隙光',3600)
+    }
+  }
+  $('view-shafts').onclick=()=>{
+    play(false)
+    if(minutes<7*60||minutes>17*60)setTime(16.15)
+    const sun=sunPosition(minutes/60), deg=180/Math.PI
+    const view=nav.state().mode
+    if(view==='atlas'||view==='focus')nav.go('walk')
+    nav.look(Math.atan2(sun.x,-sun.z)*deg,Math.min(25,Math.max(7,Math.asin(sun.y)*deg*.72)))
+    weatherPanel(false)
+    notify('面向云隙光  ·  可拖动环顾',2900)
+  }
   $('distance-softness').oninput=e=>setSoftness(+e.target.value)
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#layers,#layer-panel'))layerPanel(false)})
   document.addEventListener('keydown',e=>{

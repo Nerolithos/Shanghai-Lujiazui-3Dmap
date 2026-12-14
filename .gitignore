@@ -6,3 +6,6 @@ dist/
 test-results/
 LOCAL_NOTES.md
 *.log
+
+# Two-bank local preview exports (original assets stay tracked separately)
+/local-export/

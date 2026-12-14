@@ -1,0 +1,936 @@
+{
+  "meshes": 574,
+  "triangles": 328969,
+  "addresses": 25,
+  "handled": [
+    "w178410323",
+    "w178410325",
+    "w178408816",
+    "w178408821",
+    "w178408827",
+    "w178408810",
+    "w178408820",
+    "r2380996",
+    "w178407318",
+    "w178405872",
+    "w178405874",
+    "w178405875",
+    "w1196704496",
+    "w1196704497",
+    "w1196704498",
+    "w177998982",
+    "r2376366",
+    "w177995050",
+    "w177993356",
+    "w177931019",
+    "w177930855",
+    "w177930858",
+    "w177930859",
+    "w177929849",
+    "w177929888",
+    "w160152535"
+  ],
+  "missing": [],
+  "records": [
+    {
+      "id": "1",
+      "address": "1",
+      "osmId": "w178410323",
+      "usedExactFootprint": true,
+      "name": "亚细亚大楼",
+      "nameEn": "Asia Building",
+      "year": 1916,
+      "style": "巴洛克与古典折衷",
+      "appearance": "两层深色粗石基座、弧券窗、转角回廊与重檐",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 30.57,
+      "facadeHeight": 30,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -337.72,
+        0,
+        221.055
+      ],
+      "front": [
+        -337.72,
+        0,
+        221.055
+      ],
+      "frontage": 40.23649711393873,
+      "direction": [
+        0.9570912669398189,
+        -0.28978665729728165
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "2",
+      "address": "2",
+      "osmId": "w178410325",
+      "usedExactFootprint": true,
+      "name": "上海总会大楼",
+      "nameEn": "Shanghai Club",
+      "year": 1911,
+      "style": "英式新古典主义",
+      "appearance": "浅色七轴列柱、中央阳台、南北端小塔亭",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 36.12,
+      "facadeHeight": 29.6,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -350.205,
+        0,
+        182.675
+      ],
+      "front": [
+        -350.205,
+        0,
+        182.675
+      ],
+      "frontage": 36.72024237392776,
+      "direction": [
+        0.958327007802806,
+        -0.2856734956479524
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "3",
+      "address": "3",
+      "osmId": "w178408816",
+      "usedExactFootprint": true,
+      "name": "有利大楼",
+      "nameEn": "Union Building",
+      "year": 1916,
+      "style": "新文艺复兴 / 巴洛克",
+      "appearance": "临街巴洛克窗楣、转角塔鼓与坡顶、有层次的街角阳台",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 37.67,
+      "facadeHeight": 29,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -365.935,
+        0,
+        149.26
+      ],
+      "front": [
+        -365.935,
+        0,
+        149.26
+      ],
+      "frontage": 27.266684800319958,
+      "direction": [
+        0.8933979388544564,
+        -0.4492662048837068
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "5",
+      "address": "5",
+      "osmId": "w178408821",
+      "usedExactFootprint": true,
+      "name": "日清大楼",
+      "nameEn": "Nisshin Building",
+      "year": 1925,
+      "style": "日式近代建筑与古典基座",
+      "appearance": "深灰石底座、券门、贯通中段的六条壁柱与平檐",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 25.48,
+      "facadeHeight": 25,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -391.29499999999996,
+        0,
+        112.345
+      ],
+      "front": [
+        -391.29499999999996,
+        0,
+        112.345
+      ],
+      "frontage": 20.094979472495112,
+      "direction": [
+        0.8265746189357815,
+        -0.562827148715454
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "6",
+      "address": "6",
+      "osmId": "w178408827",
+      "usedExactFootprint": true,
+      "name": "中国通商银行大楼",
+      "nameEn": "Imperial Bank of China",
+      "year": 1897,
+      "style": "哥特复兴",
+      "appearance": "红褐墙体配浅石带、尖券、山花群、竖向扶壁与尖塔",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 22.69,
+      "facadeHeight": 19.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 19.5,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -410.375,
+        0,
+        82.83
+      ],
+      "front": [
+        -410.375,
+        0,
+        82.83
+      ],
+      "frontage": 32.11855694143184,
+      "direction": [
+        0.9103771397114485,
+        -0.41377948655147445
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "7",
+      "address": "7",
+      "osmId": "w178408810",
+      "usedExactFootprint": true,
+      "name": "大北电报公司大楼",
+      "nameEn": "Great Northern Telegraph",
+      "year": 1907,
+      "style": "法式复兴",
+      "appearance": "雕刻檐口、弧形山花、四坡曼萨顶与老虎窗",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 28,
+      "facadeHeight": 22.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -422.40999999999997,
+        0,
+        43.68
+      ],
+      "front": [
+        -422.40999999999997,
+        0,
+        43.68
+      ],
+      "frontage": 29.23935019797808,
+      "direction": [
+        0.9097329393400612,
+        -0.4151939053980595
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "9",
+      "address": "9",
+      "osmId": "w178408820",
+      "usedExactFootprint": true,
+      "name": "轮船招商局大楼",
+      "nameEn": "China Merchants Steam Navigation",
+      "year": 1901,
+      "style": "砖石廊式新文艺复兴",
+      "appearance": "仅三层、红砖与浅石反差、沿江双层开廊",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 15.1,
+      "facadeHeight": 13,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 16.2,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -441.575,
+        0,
+        10.28
+      ],
+      "front": [
+        -441.575,
+        0,
+        10.28
+      ],
+      "frontage": 21.475541902359524,
+      "direction": [
+        0.9508491144410399,
+        -0.30965458428172843
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "12",
+      "address": "12",
+      "osmId": "r2380996",
+      "usedExactFootprint": true,
+      "name": "汇丰银行大楼",
+      "nameEn": "HSBC Building",
+      "year": 1923,
+      "style": "纪念性新古典主义",
+      "appearance": "三段式宽立面、六根巨柱、圆形鼓座、浅石肋穹顶、塔灯与入口台阶",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 43.9,
+      "facadeHeight": 24.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -459.355,
+        0,
+        -53.45
+      ],
+      "front": [
+        -459.355,
+        0,
+        -53.45
+      ],
+      "frontage": 83.04747136427456,
+      "direction": [
+        0.992203599295221,
+        -0.12462751520273667
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "13",
+      "address": "13",
+      "osmId": "w178407318",
+      "usedExactFootprint": true,
+      "name": "江海关大楼",
+      "nameEn": "Shanghai Customs House",
+      "year": 1927,
+      "style": "古典基座与方形钟塔",
+      "appearance": "石砌主楼四柱门廊、分层方钟塔、四面浅色表盘、上部柱廊与旗杆",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/nw4411/20250929/222f09ea1ab4462592c433197d1d5330.html"
+      ],
+      "height": 78.05,
+      "facadeHeight": 27.3,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -470.85483846179426,
+        0,
+        -124.95944281896357
+      ],
+      "front": [
+        -470.85483846179426,
+        0,
+        -124.95944281896357
+      ],
+      "frontage": 36.31903046397461,
+      "direction": [
+        0.9934346987591789,
+        -0.11440060883255686
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "14",
+      "address": "14",
+      "osmId": "w178405872",
+      "usedExactFootprint": true,
+      "name": "交通银行大楼",
+      "nameEn": "Bank of Communications",
+      "year": 1948,
+      "style": "近代装饰艺术",
+      "appearance": "竖直深窗带、窄框立柱、石边宽门、阶梯状屋顶中轴",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 30.69,
+      "facadeHeight": 28,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -471.57500000000005,
+        0,
+        -175.70999999999998
+      ],
+      "front": [
+        -471.57500000000005,
+        0,
+        -175.70999999999998
+      ],
+      "frontage": 23.081501251001836,
+      "direction": [
+        0.9904035162794173,
+        -0.13820591500137097
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "15甲",
+      "address": "15甲",
+      "osmId": "w178405874",
+      "usedExactFootprint": true,
+      "name": "外滩公共服务中心",
+      "nameEn": "Bund Public Service Centre",
+      "year": null,
+      "style": "当代补建 / 石框玻璃",
+      "appearance": "作为新旧建筑间的嵌入体，浅整石边墙、大面积直格玻璃与错层入口",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 16.82,
+      "facadeHeight": 16.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 16.2,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -476.235,
+        0,
+        -200.93
+      ],
+      "front": [
+        -476.235,
+        0,
+        -200.93
+      ],
+      "frontage": 23.04479333819248,
+      "direction": [
+        0.9893774990905746,
+        -0.1453690623663792
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "15",
+      "address": "15",
+      "osmId": "w178405875",
+      "usedExactFootprint": true,
+      "name": "华俄道胜银行大楼",
+      "nameEn": "Russo–Chinese Bank",
+      "year": 1903,
+      "style": "法国古典主义",
+      "appearance": "横向对称低体量、柱廊、中央三角楣与门口护栏",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 18.78,
+      "facadeHeight": 17.1,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 16.2,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -481.69,
+        0,
+        -234.65
+      ],
+      "front": [
+        -481.69,
+        0,
+        -234.65
+      ],
+      "frontage": 34.55366840148815,
+      "direction": [
+        0.9857129959183468,
+        -0.1684336358263308
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "16",
+      "address": "16",
+      "osmId": "w1196704496",
+      "usedExactFootprint": true,
+      "name": "台湾银行大楼",
+      "nameEn": "Bank of Taiwan",
+      "year": 1924,
+      "style": "古典柱式与近代日式",
+      "appearance": "窄幅四层、入口厚重、简练柱身、上部细窗与层叠檐线",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 19.87,
+      "facadeHeight": 19.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 19.5,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -485.185,
+        0,
+        -272.415
+      ],
+      "front": [
+        -485.185,
+        0,
+        -272.415
+      ],
+      "frontage": 17.923442749650523,
+      "direction": [
+        0.9836279919126447,
+        -0.18021091400328199
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "17",
+      "address": "17",
+      "osmId": "w1196704497",
+      "usedExactFootprint": true,
+      "name": "字林西报大楼",
+      "nameEn": "North China Daily News / AIA",
+      "year": 1924,
+      "style": "高层古典与巴洛克",
+      "appearance": "窄而高，竖向壁柱、多重檐线与成对塔亭",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 40.71,
+      "facadeHeight": 34.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 32.5,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -488.79,
+        0,
+        -294.44
+      ],
+      "front": [
+        -488.79,
+        0,
+        -294.44
+      ],
+      "frontage": 17.348486965726995,
+      "direction": [
+        0.9810653824523164,
+        -0.19367683225850765
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "18",
+      "address": "18",
+      "osmId": "w1196704498",
+      "usedExactFootprint": true,
+      "name": "麦加利银行大楼",
+      "nameEn": "Chartered Bank / Bund 18",
+      "year": 1923,
+      "style": "意大利古典复兴",
+      "appearance": "粗石拱券底层、六轴巨柱、梁下石格和顶层露台",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 24.87,
+      "facadeHeight": 24.1,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -493.91,
+        0,
+        -322.92
+      ],
+      "front": [
+        -493.91,
+        0,
+        -322.92
+      ],
+      "frontage": 29.855016328918648,
+      "direction": [
+        0.996817408241488,
+        -0.0797185964924307
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "19",
+      "address": "19",
+      "osmId": "w177998982",
+      "usedExactFootprint": true,
+      "name": "汇中饭店 · 和平饭店南楼",
+      "nameEn": "Palace Hotel / Swatch Art Peace Hotel",
+      "year": 1906,
+      "style": "红砖文艺复兴",
+      "appearance": "红砖与浅石券对比、南京路回转立面、弧形角亭、铁艺长阳台",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 31.3,
+      "facadeHeight": 28,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 26,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -495.91499999999996,
+        0,
+        -352.975
+      ],
+      "front": [
+        -495.91499999999996,
+        0,
+        -352.975
+      ],
+      "frontage": 12.013500738752207,
+      "direction": [
+        0.9997085996140223,
+        -0.024139508233812418
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "20",
+      "address": "20",
+      "osmId": "r2376366",
+      "usedExactFootprint": true,
+      "name": "和平饭店北楼 · 沙逊大厦",
+      "nameEn": "Fairmont Peace Hotel / Sassoon House",
+      "year": 1929,
+      "style": "装饰艺术派",
+      "appearance": "转角中轴高耸，垂直肋纹、上层退台、铜绿尖锥屋顶",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/nw5827/20200905/0001-5827_632318.html"
+      ],
+      "height": 77,
+      "facadeHeight": 46.2,
+      "heightSource": "Shanghai municipal government: 77m total",
+      "sourceOSMHeight": 35.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -493.79,
+        0,
+        -401.89
+      ],
+      "front": [
+        -493.79,
+        0,
+        -401.89
+      ],
+      "frontage": 19.743282401870275,
+      "direction": [
+        0.9998337458886799,
+        -0.018234050076997882
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "23",
+      "address": "23",
+      "osmId": "w177995050",
+      "usedExactFootprint": true,
+      "name": "中国银行大楼",
+      "nameEn": "Bank of China Building",
+      "year": 1937,
+      "style": "装饰艺术与中式屋顶",
+      "appearance": "瘦高浅石塔身、竖直窗带、门额和青蓝色歇山风格冠顶",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 61.45,
+      "facadeHeight": 51.7,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 52,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -488.575,
+        0,
+        -441.995
+      ],
+      "front": [
+        -488.575,
+        0,
+        -441.995
+      ],
+      "frontage": 27.99600328618351,
+      "direction": [
+        0.992641689455537,
+        0.12108871274754449
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "24",
+      "address": "24",
+      "osmId": "w177993356",
+      "usedExactFootprint": true,
+      "name": "横滨正金银行大楼",
+      "nameEn": "Yokohama Specie Bank",
+      "year": 1924,
+      "style": "纪念性新古典主义",
+      "appearance": "宽幅柱廊与抬高底座、横向开间、历史银行入口",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 24.87,
+      "facadeHeight": 24.4,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -483.00146287915743,
+        0,
+        -473.6002187883784
+      ],
+      "front": [
+        -483.00146287915743,
+        0,
+        -473.6002187883784
+      ],
+      "frontage": 27.563635305388594,
+      "direction": [
+        0.9890000819821997,
+        0.14791496827299924
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "26",
+      "address": "26",
+      "osmId": "w177931019",
+      "usedExactFootprint": true,
+      "name": "扬子保险大楼",
+      "nameEn": "Yangtze Insurance Building",
+      "year": 1920,
+      "style": "紧凑新古典",
+      "appearance": "紧靠两侧银行的窄楼，整石深窗、栏杆阳台与分段檐线",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 25.93,
+      "facadeHeight": 25.1,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -476.1696699106061,
+        0,
+        -497.764945027518
+      ],
+      "front": [
+        -476.1696699106061,
+        0,
+        -497.764945027518
+      ],
+      "frontage": 18.50146209228003,
+      "direction": [
+        0.986414471134092,
+        0.16427565594831675
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "27",
+      "address": "27",
+      "osmId": "w177930855",
+      "usedExactFootprint": true,
+      "name": "怡和洋行大楼",
+      "nameEn": "Jardine Matheson Building",
+      "year": 1922,
+      "style": "布杂与古典复兴",
+      "appearance": "北京东路转角、中央羊首式饰件、四根高柱、后加楼层退后",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 30.83,
+      "facadeHeight": 28.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 22.8,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -469.76,
+        0,
+        -534.92
+      ],
+      "front": [
+        -469.76,
+        0,
+        -534.92
+      ],
+      "frontage": 47.05680397137058,
+      "direction": [
+        0.9928426084445616,
+        0.11943012541649067
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "28",
+      "address": "28",
+      "osmId": "w177930858",
+      "usedExactFootprint": true,
+      "name": "格林邮船大楼",
+      "nameEn": "Glen Line Building",
+      "year": 1922,
+      "style": "新文艺复兴与新古典",
+      "appearance": "街口窄立面回折、石拱基座与双层台阶式冠顶",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 29.97,
+      "facadeHeight": 27.4,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 29.2,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -463.9,
+        0,
+        -590.19
+      ],
+      "front": [
+        -463.9,
+        0,
+        -590.19
+      ],
+      "frontage": 18.000011111107682,
+      "direction": [
+        0.9999993827166209,
+        -0.0011111104252428373
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "29",
+      "address": "29",
+      "osmId": "w177930859",
+      "usedExactFootprint": true,
+      "name": "东方汇理银行大楼",
+      "nameEn": "Banque de l’Indochine",
+      "year": 1911,
+      "style": "法式古典",
+      "appearance": "狭长对称立面、法式铁件、古典梁柱和平衡的顶部栏杆",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=149"
+      ],
+      "height": 22.37,
+      "facadeHeight": 20.5,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 19.5,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -463.8,
+        0,
+        -613.62
+      ],
+      "front": [
+        -463.8,
+        0,
+        -613.62
+      ],
+      "frontage": 22.062619971345146,
+      "direction": [
+        0.9998812484034714,
+        0.015410681072403126
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "32",
+      "address": "32",
+      "osmId": "w177929888",
+      "usedExactFootprint": true,
+      "name": "上海半岛酒店",
+      "nameEn": "The Peninsula Shanghai",
+      "year": 2009,
+      "style": "当代装饰艺术复兴",
+      "appearance": "米色石墙、退台、连续浅浮雕分格和低调的檐口",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://www.peninsula.com/en/-/media/news-room/about-us/psh_fact_sheet_gold_04fhr.pdf"
+      ],
+      "height": 43.01,
+      "facadeHeight": 33,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 32.5,
+      "sourceOSMHeightKind": "osm:levels×3.25m",
+      "center": [
+        -476.775,
+        0,
+        -679.29
+      ],
+      "front": [
+        -476.775,
+        0,
+        -679.29
+      ],
+      "frontage": 20.363734922651116,
+      "direction": [
+        0.9998165895075098,
+        -0.019151693021020225
+      ],
+      "approximateFacade": true
+    },
+    {
+      "id": "33",
+      "address": "33",
+      "osmId": "w160152535",
+      "usedExactFootprint": true,
+      "name": "英国领事馆旧址 · 外滩源壹号",
+      "nameEn": "Former British Consulate",
+      "year": 1873,
+      "style": "英式文艺复兴券廊住宅",
+      "appearance": "低层住宅、围廊、砖石拱券、突出三角饰顶与红褐坡屋面",
+      "sources": [
+        "https://built-heritage.springeropen.com/articles/10.1186/BF03545672",
+        "https://english.shanghai.gov.cn/en-CityTour/20240528/4559e38664c84d06a5860c0323a73fe8.html"
+      ],
+      "height": 14.6,
+      "facadeHeight": 10.2,
+      "heightSource": "visual interpretation; not surveyed",
+      "sourceOSMHeight": 13,
+      "sourceOSMHeightKind": "illustrative:untagged",
+      "center": [
+        -572.6,
+        0,
+        -763.155
+      ],
+      "front": [
+        -572.6,
+        0,
+        -763.155
+      ],
+      "frontage": 20.16468447558754,
+      "direction": [
+        0.9278597948136197,
+        -0.3729292173703041
+      ],
+      "approximateFacade": true
+    }
+  ]
+}

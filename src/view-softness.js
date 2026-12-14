@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { volumeGLSL } from './weather.js'
 
 // An optional screen-space lens pass. Depth gates both the extent of the blur
 // and which neighbors can contribute: a distant building never smears over
@@ -40,6 +41,9 @@ void main(){
     gather(vUv+vec2(-.42,.71)*radius,depth,sum,total);
     color=mix(center,sum/total,falloff*uSoftness);
   }
+  #ifdef VOLUME
+    color=shafts(color,depth);
+  #endif
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -58,6 +62,28 @@ export function createViewSoftness(renderer) {
   geometry.setAttribute('uv',new T.Float32BufferAttribute([0,0, 2,0, 0,2],2))
   const material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,
     depthTest:false,depthWrite:false})
+  const variants=new Map()
+  const unproject=new T.Matrix4()
+  function volumePass(volume,camera) {
+    const {shadow,uniforms:weather}=volume
+    const depth=renderer.shadowMap.enabled && shadow.map?.depthTexture
+    const key=depth?'pcf':'open'
+    if(!variants.has(key)){
+      const pass=new T.ShaderMaterial({
+        uniforms:{...uniforms,uSeconds:weather.uSeconds,uCloudMap:weather.uCloudMap,
+          uSun:weather.uSun,uShafts:weather.uShafts,uEye:{value:camera.position},
+          uLightVP:{value:shadow.matrix},uSunDepth:{value:depth},uUnproject:{value:unproject}},
+        vertexShader:vertex,fragmentShader:fragment.replace('float distanceAt',volumeGLSL+'\nfloat distanceAt'),
+        defines:depth?{VOLUME:1,SUN_DEPTH:1}:{VOLUME:1},depthTest:false,depthWrite:false
+      })
+      variants.set(key,pass)
+    }
+    unproject.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
+    const variant=variants.get(key)
+    variant.uniforms.uSunDepth.value=depth
+    variant.uniforms.uEye.value=camera.position
+    return variant
+  }
   const triangle=new T.Mesh(geometry,material)
   triangle.frustumCulled=false;pass.add(triangle)
   const passCamera=new T.Camera()
@@ -100,7 +126,9 @@ export function createViewSoftness(renderer) {
       amount+=(goal-amount)*(1-Math.exp(-dt*13))
       if(Math.abs(goal-amount)<.001)amount=goal
       stats.amount=amount;stats.active=amount>0
-      if(!stats.active){
+      const volume=scene.userData.sunVolume
+      const shafts=mode!=='atlas' && volume?.uniforms.uShafts.value>.001
+      if(!stats.active&&!shafts){
         renderer.render(scene,camera);capture()
         return
       }
@@ -111,8 +139,9 @@ export function createViewSoftness(renderer) {
       renderer.setRenderTarget(target)
       renderer.render(scene,camera);capture(1)
       renderer.setRenderTarget(null)
+      triangle.material=shafts?volumePass(volume,camera):material
       renderer.render(pass,passCamera)
     },
-    dispose(){target?.dispose();material.dispose();geometry.dispose()}
+    dispose(){for(const m of variants.values())m.dispose();target?.dispose();material.dispose();geometry.dispose()}
   }
 }

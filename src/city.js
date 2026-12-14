@@ -30,7 +30,6 @@ export async function loadCity(phase) {
     readAsset('atlas')
   ])
   phase(.58, '正在整理建筑与道路')
-  document.getElementById('download-data').href = URL.createObjectURL(new Blob([data], {type: 'application/json'}))
   const map = JSON.parse(new TextDecoder().decode(data))
   const gltf = await new GLTFLoader().parseAsync(glb, '')
   gltf.scene.updateMatrixWorld(true)
@@ -85,7 +84,7 @@ function combine(parts, textured) {
   return out
 }
 
-export function batchCity(scene, model, light) {
+export function batchCity(scene, model, light, westTrees=new Map()) {
   const buildingNodes = new Map(), anchors = new Map()
   const batches = new Map(), canopies = new Map(), species = new Set()
   const heroKeys = new Set(['w40778038','w165792123','w10691100','w376075961'])
@@ -139,6 +138,7 @@ export function batchCity(scene, model, light) {
       anchors.get(hero).add(mesh)
     } else group.add(mesh)
   }
+  for(const [key,matrices] of westTrees)canopies.set(key,matrices)
   const updateTrees = createTrees(group, canopies)
   return {buildingNodes,anchors,group,updateTrees,report:{batches:batches.size,canopyPrototypes:species.size,treeTiles:canopies.size}}
 }

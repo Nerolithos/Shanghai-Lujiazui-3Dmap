@@ -21,11 +21,13 @@ function highlightLayer(T,scene,nodes) {
     toneMapped:false, fog:false,
   })
   let generated
+  const selectedParts=[]
   function reset() {
     group.clear()
     // Source meshes share their geometries with the GLB. Only release our strips.
     generated?.dispose()
     generated=null
+    selectedParts.forEach(g=>g.dispose());selectedParts.length=0
   }
   function add(geometry,matrix) {
     const mesh=new T.Mesh(geometry,material)
@@ -44,7 +46,12 @@ function highlightLayer(T,scene,nodes) {
       material.opacity=.51
       material.side=T.FrontSide
       structure.traverse(node=>{
-        if (node.isMesh) add(node.geometry,node.matrixWorld)
+        if (!node.isMesh) return
+        // An extruded shell can have two draw groups for roof and wall.
+        // The single selection material must cover both.
+        if (Array.isArray(node.material)) {
+          const geom=node.geometry.clone();geom.clearGroups();selectedParts.push(geom);add(geom,node.matrixWorld)
+        } else add(node.geometry,node.matrixWorld)
       })
       if (group.children.length) return
     }

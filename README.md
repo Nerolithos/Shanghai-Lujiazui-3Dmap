@@ -84,3 +84,19 @@ node tests/street-browser.mjs
 node tests/weather-browser.mjs
 ~~~
 
+
+## 本机预览 · 浦江两岸 / Local two-bank preview
+
+`npm run dev -- --port 5175` 打开 <http://127.0.0.1:5175/>。默认仍在上海中心南广场；选择「外滩漫步」进入浦西，或选择「全景鸟瞰」查看两岸。搜索「浦发银行」「江海关」「中山东一路」可定位并高亮对应几何，楼顶标注沿用原有名称、高度和年代图层。
+
+两岸共用 WGS84 近似投影、黄浦江水面着色、天气、日夜、车流和导航。保留首排 25 栋按照片逐栋建模的建筑，以及 OSM 街区轮廓；江海关五个重合的附属体块归到同一建筑。背景窗户按建筑用途与轮廓排布，是视觉补全；缺失的高度与不可见面不是实测。范围为两份取样边界的并集，不能沿街步行跨越黄浦江。
+
+The local preview uses one coordinate system, river, weather, traffic, and searchable index for both banks. The 25 modeled historic façades retain their individual geometry and material maps. Background windows are illustrative; untagged heights and unseen architectural details are not surveyed data.
+
+- 前端：`npm run build`、`npm test`；联调：`node tests/waterfront-browser.mjs`。
+- 模型：依次运行 `node scripts/export-waterfront.mjs`、`node scripts/export-skywalk.mjs`、`node scripts/export-pearl.mjs`，再运行 `blender -b --python scripts/join-waterfront.blender.py`；在 `local-export/` 输出 `Shanghai-Waterfront.blend` 与 `Shanghai-Waterfront.glb`。原始模型不覆盖，两个地区保持独立集合。
+- 更新岸线后，可用安装了 Shapely 2 的 Python 运行 `scripts/merge-waterfront.py` 重建接缝，并查看 `bund/references/` 了解建筑照片与来源。
+
+鸟瞰时单击街面即可在该处开始漫步；拖动仍用于旋转/平移。底部或左侧的「天桥入口」通往浦东环桥的桥下楼梯，可走上桥，与桥下道路分层。日落后，外滩沿江立面与河面加入暖橙泛光和倒影；平日夜间亮灯为视觉模拟，并非实时灯光状态。东方明珠球体以交错三角玻璃面和金属构件表达，保留观光带。
+
+天气新增「丁达尔」：白天云层间的光束使用场景深度与太阳阴影，近处建筑能够截断光束；「朝向云隙光」可快速找到观察角度。夜间不渲染日光束。

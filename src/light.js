@@ -1,3 +1,4 @@
+import { dressBund } from './waterfront-night.js'
 import * as T from 'three'
 import { createWeather } from './weather.js'
 
@@ -106,9 +107,14 @@ void main(){
   river+=uDisk*spec*2.45;
   vec2 sampleXY=vec2(xy.x,-xy.y)+vec2(swell-.64,ripples-.5)*37.;
   vec2 uv=(sampleXY-uRegion.xy)/uRegion.zw;
-  vec2 banks=texture2D(uGlow,uv).rg;
+  vec3 shoreLights=texture2D(uGlow,uv).rgb;
+  vec2 banks=shoreLights.rg;
   float glint=smoothstep(.38,.96,mix(ripples,fine,near*.62));
   river+=uNight*(banks.x*vec3(1.,.484,.114)+banks.y*vec3(.281,.529,.85))*(.009+.061*glint)*(.45+swell);
+  // Distorted warm streaks point back to mapped historic blocks, not the ponds.
+  float faceWest=smoothstep(.02,.59,v.x);
+  float crest=pow(smoothstep(.42,.91,ripples*.42+fine*.58),3.);
+  river+=vec3(1.,.35,.052)*uNight*shoreLights.b*(.0015+.105*crest)*faceWest*(.33+.67*glint);
   river=mix(river,uHorizon,min(.48,1.-exp(-dot(ray,ray)*.000000046))*(1.-.795*uAtlas));
   gl_FragColor=vec4(river,1.);
   #include <tonemapping_fragment>
@@ -162,6 +168,7 @@ const dress = /* glsl */`
 // stone variation. Derivative filtering keeps the grit from shimmering
 // during a street walk or leaking into the observation decks.
 const paving = /* glsl */ `
+uniform vec4 uRegion; uniform sampler2D uGlow;
 varying vec3 vPavingPoint;
 uniform float uRain, uNight, uSeconds, uAsphalt;
 uniform vec3 uHorizon;
@@ -221,6 +228,13 @@ function weatherPaving(material,uniforms,asphalt) {
         vec3 reflection=uHorizon*vec3(.88,.96,1.)+vec3(.027,.043,.068)*uNight;
         outgoingLight=mix(outgoingLight,mix(outgoingLight*vec3(.50,.56,.64),reflection,w),uRain);
         outgoingLight+=uRain*uNight*vec3(.065,.052,.039)*pool*sheen;
+        // Reflections only on paths facing luminous buildings; broken up by
+        // the same puddle field as the street shader, never painted into UVs.
+        vec2 patchUV=(vec2(p.x,-p.y)-uRegion.xy)/uRegion.zw;
+        float edgeLamp=texture2D(uGlow,patchUV).b;
+        float streak=.5+.5*cos(p.y*1.31+p.x*.18+pool*5.);
+        outgoingLight+=vec3(1.,.37,.081)*uRain*uNight*edgeLamp*max(0.,toEye.x)
+          *(.018+.46*pow(streak,5.))*pool*(.27+.73*sheen);
       }
       #include <opaque_fragment>
     `)
@@ -230,7 +244,7 @@ function weatherPaving(material,uniforms,asphalt) {
 
 export function createLight(scene,renderer) {
   const uniforms={
-    uRain:{value:0},uCloud:{value:0},uAtlas:{value:0},uGlow:{value:null},uRegion:{value:new T.Vector4()},
+    uShafts:{value:0},uRain:{value:0},uCloud:{value:0},uAtlas:{value:0},uGlow:{value:null},uRegion:{value:new T.Vector4()},
     uSun:{value:V(-1,1,0)},uDisk:{value:C(0xffefda)},uHorizon:{value:C(0xf7ebdc)},
     uTop:{value:C(0x4387cc)},uDusk:{value:0},uNight:{value:0},uSeconds:{value:0}
   }
@@ -244,6 +258,7 @@ export function createLight(scene,renderer) {
   const sun = new T.DirectionalLight(0xffeed9,3.7)
   sun.castShadow = true
   const sunShadow = sun.shadow
+  scene.userData.sunVolume={uniforms:weather.uniforms,shadow:sunShadow}
   sunShadow.mapSize.set(2048,2048)
   sunShadow.normalBias=.22
   sunShadow.bias=-.000089
@@ -259,6 +274,8 @@ export function createLight(scene,renderer) {
   scene.fog = new T.FogExp2(0xcde0e5,.00049)
   let mode='walk', shadowOn=true, dirty=true, lastUpdate=-1, current=16.15
   const focus=V(0,0,0)
+  const areaFocus=V(0,120,0)
+  let wideRange=1510
   const prep = new T.Color()
   function setTime(hour,refreshShadow=true) {
     current=hour
@@ -287,6 +304,14 @@ export function createLight(scene,renderer) {
       edge.intensity*=1-.18*cloud-.34*rain
       hemi.intensity*=1+.04*cloud+.06*rain
       uniforms.uDisk.value.multiplyScalar(1-.70*cloud-.265*rain)
+      const beams=uniforms.uShafts.value
+      uniforms.uHorizon.value.multiplyScalar(1-.58*beams)
+      uniforms.uTop.value.multiplyScalar(1-.49*beams)
+      scene.fog.color.multiplyScalar(1-.49*beams)
+      hemi.intensity*=1-.47*beams
+      edge.intensity*=1-.52*beams
+      sun.intensity*=1+.68*beams
+      uniforms.uDisk.value.multiplyScalar(1+beams)
       scene.fog.color.lerp(uniforms.uHorizon.value,.14*cloud+.63*rain)
     }
     renderer.toneMappingExposure=1.04+.09*dusk+.15*night
@@ -301,20 +326,35 @@ export function createLight(scene,renderer) {
   }
 
   function setMap({buildings,bounds}) {
+    dressBund(scene,uniforms)
+    // These west-bank planes use different source materials from the east.
+    const pavement=scene.getObjectByName('West bank · OSM extents, grade assumed')
+    if (pavement) weatherPaving(pavement.material,uniforms,false)
+    for(const tag of ['main road surfaces','minor road surfaces','path road surfaces']){
+      const strip=scene.getObjectByName(tag)
+      if(strip)weatherPaving(strip.material,uniforms,tag!=='path road surfaces')
+    }
     // Cache a low-frequency field of luminous facades near the bank. It is
     // anchored to the real building coordinates but is not ray tracing.
     const N=192, data=new Uint8Array(N*N*4)
     const [x0,y0,x1,y1]=bounds
+    areaFocus.set((x0+x1)/2,120,-(y0+y1)/2)
+    wideRange=Math.max(1510,Math.hypot(x1-x0,y1-y0)*.55)
     uniforms.uRegion.value.set(x0,y0,x1-x0,y1-y0)
-    for(const {xy:[x,y],height_m:h} of buildings) {
-      if(h<31)continue
+    for(const {xy:[x,y],height_m:h,landmark} of buildings) {
+      const heritage=landmark==='heritage'
+      if(h<31&&!heritage)continue
       const u=(x-x0)/(x1-x0)*N, v=(y-y0)/(y1-y0)*N
-      const r=10+Math.min(20,h*.093)
+      const r=heritage?20:10+Math.min(20,h*.093)
       const channel=Math.cos(y*.57+x*.32)<.16 ? 0 : 1
       for(let j=Math.max(0,Math.floor(v-r));j<Math.min(N,v+r+1);j++) {
         for(let i=Math.max(0,Math.floor(u-r));i<Math.min(N,u+r+1);i++) {
           const m=1-((u-i)**2+(v-j)**2)/(r*r)
           if(m<=0)continue
+          if(heritage){
+            const blue=(j*N+i)*4+2
+            data[blue]=Math.min(255,data[blue]+m*m*142)
+          }
           const k=(j*N+i)*4+channel
           data[k]=Math.min(255,data[k]+m*m*Math.min(242,h*1.33))
         }
@@ -359,7 +399,8 @@ export function createLight(scene,renderer) {
     sky.position.copy(camera.position)
     uniforms.uAtlas.value=+(view==='atlas')
     uniforms.uSeconds.value=elapsed
-    if(weather.update(camera,view))setTime(current,false)
+    const previous=uniforms.uShafts.value
+    if(weather.update(camera,view)||previous!==uniforms.uShafts.value)setTime(current,false)
     const local=view==='walk'
     if (view!==mode || (local && Math.hypot(camera.position.x-focus.x,camera.position.z-focus.z)>66)) {
       mode=view;dirty=true
@@ -367,9 +408,11 @@ export function createLight(scene,renderer) {
     scene.fog.density = (local ? .00054 : view==='atlas' ? .000115 : .00034) * (1 + .29*uniforms.uNight.value)
     if(view!=='atlas') scene.fog.density*=1+uniforms.uCloud.value*.21+uniforms.uRain.value*1.14
     if (dirty && elapsed-lastUpdate>.11) {
-      const r=local?315.:1510.
+      const close=view==='focus'&&camera.position.y<210
+      const r=local?(weather.state().mode==="shafts"?680:315):close?500:wideRange
       if (local) focus.set(camera.position.x,50,camera.position.z)
-      else focus.set(0,120,0)
+      else if(close)focus.set(camera.position.x,45,camera.position.z)
+      else focus.copy(areaFocus)
       Object.assign(sunShadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:5300})
       sunShadow.camera.updateProjectionMatrix()
       sunShadow.normalBias=local?.135:.62

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { createGround, sites, origin, atlasView } from './geography.js'
+import {createSkywalk} from './skywalk.js'
+import { createGround, sites, origin, bundOrigin, atlasView } from './geography.js'
 
 const radians=T.MathUtils.degToRad, clamp=T.MathUtils.clamp
 const editable=el=>el?.closest?.('input,textarea,select,dialog,[contenteditable]')
@@ -7,24 +8,29 @@ const keymap=['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','ArrowLeft','
 
 export function createNavigation({canvas,camera,map,anchors,notify,changed,clearSelection,refresh}) {
   const ground=createGround(map)
+  const skywalk=createSkywalk(map,ground)
+  let floor=false, atStairs=false, tap=null
+  const onSkywalk=()=>Boolean(floor)||atStairs
   const sitesById=new Map(map.buildings.map(b=>[b.id,b]))
   const pointer=new Map(), keys=new Set()
   const analog=new T.Vector2()
   const focus=new T.Vector3()
   const raycaster=new T.Raycaster()
   const street=new T.Plane(new T.Vector3(0,1,0),-.18)
-  let walk={...origin},mode='walk',level=0,yaw=origin.bearing,pitch=origin.pitch,fov=76,distance=1000,searchTarget=null,shifted=false
-  let previousTouch=null,showMessage=true
+  let walk={...origin},mode='walk',level=0,yaw=origin.bearing,pitch=origin.pitch,fov=76,distance=1000,searchTarget=null
+  let previousTouch=null,showMessage=true, district=""
+  const [west,south,east,north]=map.bounds
+  const walkingLabel=()=>floor ? (floor.stairs?'步行天桥 · 楼梯':floor.id==='w48876367'?'陆家嘴环形天桥':'浦东 · 步行天桥') :
+    atStairs ? '陆家嘴环形天桥 · 入口' : Math.hypot(walk.x-origin.x,walk.y-origin.y)<135 ? "上海中心 · 南广场" : walk.x< -1120 ? "外滩 · 黄浦江畔" : "陆家嘴街区"
   const veil=document.getElementById('veil')
   const mobile=()=>innerWidth<780
   const readout=()=>{
     const meta=sites[mode]
     const gate=meta?.levels[level]
-    const text=meta?.text || (mode==='atlas' ? '陆家嘴全景' : mode==='focus' ? searchTarget.name :
-      Math.hypot(walk.x-origin.x,walk.y-origin.y)<135 ? '上海中心 · 南广场' : '陆家嘴街区')
+    const text=meta?.text || (mode==='atlas' ? '浦江两岸 · 全景' : mode==='focus' ? searchTarget.name : walkingLabel())
     const sub=meta ? gate[0]+'  /  '+gate[1]+' m' :
-      mode==='walk' ? '街道漫步' : mode==='focus'?searchTarget.sub:'鸟瞰  /  约 4.62 km²'
-    changed({mode,text,sub,level,levels:meta?.levels})
+      mode==='walk' ? (floor?'桥面标高  /  约 '+floor.h.toFixed(1)+' m':atStairs?'向前步行上桥':'街道漫步') : mode==='focus'?searchTarget.sub:'鸟瞰  /  约 '+(map.area_km2??4.62)+' km²'
+    changed({mode,text,sub,level,levels:meta?.levels,westWalk:mode==='walk'&&walk.x< -1120,onSkywalk:mode==='walk'&&onSkywalk()})
   }
   function store() {
     if (mode==='walk')Object.assign(walk,{bearing:yaw,pitch})
@@ -46,26 +52,29 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     canvas.focus({preventScroll:true})
   }
   function go(next,options={}) {
+    if(next==='skywalk')return skywalk.entrance?go('walk',{...skywalk.entrance,atStairs:true}):false
+    if(next==='bund')return go('walk',{xy:[bundOrigin.x,bundOrigin.y],bearing:bundOrigin.bearing,lookUp:bundOrigin.pitch})
     if(!(Object.hasOwn(sites,next) || next==='walk' || next==='atlas'))return false
     if(!options.reset)store()
     clearSelection?.()
     level=options.level??0;searchTarget=null
     const meta=sites[next]
     if(next==='walk') {
+      if(options.reset||options.xy){floor=false;atStairs=!!options.atStairs}
       if(options.reset)walk={...origin}
       if(options.xy) {
-        const [x,y]=ground.nearest(...options.xy)
-        walk={x,y,bearing:options.bearing??yaw,pitch:9}
+        const [x,y]=skywalk.street(...options.xy)
+        walk={x,y,bearing:options.bearing??yaw,pitch:options.lookUp??9}
       }
-      if(!ground.walkable(walk.x,walk.y))[walk.x,walk.y]=ground.nearest(walk.x,walk.y)
-      shifted=Math.hypot(walk.x-origin.x,walk.y-origin.y)>=135
+      if(!floor&&!skywalk.underpass(walk.x,walk.y))[walk.x,walk.y]=skywalk.street(walk.x,walk.y)
+      district=walkingLabel()
       yaw=walk.bearing;pitch=walk.pitch;fov=mobile()?83:73
     } else if(meta) {
       if(level<0 || level>=meta.levels.length)level=0
       yaw=meta.bearing;pitch=meta.pitch;fov=mobile()?85:70
       if(options.keepAngle){yaw=options.keepAngle[0];pitch=options.keepAngle[1]}
     } else {
-      const fit=atlasView(map.bounds,camera.aspect)
+      const fit=atlasView(map.bounds,camera.aspect,map.buildings.filter(b=>b.height_m>270).map(b=>[...b.xy,b.height_m]))
       yaw=fit.yaw;pitch=fit.pitch;fov=fit.fov;distance=fit.distance
       focus.fromArray(fit.center)
     }
@@ -86,13 +95,15 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
       ((['osm_height','osm_part_height','literature','documented'].includes(record.height_source))?'模型楼高 ':'估计楼高 ')+(+h.toFixed(1))+' m',record,road}
     fov=56
     distance=clamp(Math.max(100,h*1.46,width*(mobile()?2.12:1.03)),94,4200)
-    const [a,p]=ground.fittingAngle(target,distance,58,road?68:27,road?null:record.id)
+    const n=record.facadeNormal
+    const facing=n?Math.atan2(-n[0],-n[1])*180/Math.PI:58
+    const [a,p]=ground.fittingAngle(target,distance,facing,road?68:n?18:27,road?null:record.id)
     yaw=a;pitch=-p
     change('focus')
   }
   function apply() {
     if(mode==='walk') {
-      camera.position.set(walk.x,1.83,-walk.y)
+      camera.position.set(walk.x,floor ? 1.65+floor.h : 1.83,-walk.y)
     } else if(sites[mode]) {
       const meta=sites[mode],building=sitesById.get(meta.id)
       // Exterior-only models have no transparent interiors. At a deck, hide
@@ -125,8 +136,8 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     if(!orbit())return
     const k=distance*Math.tan(radians(fov)*.5)*2/Math.max(innerHeight,200)
     const u=Math.cos(radians(yaw)),v=Math.sin(radians(yaw))
-    focus.x=clamp(focus.x+(-u*dx+v*dy)*k,-990,990)
-    focus.z=clamp(focus.z+(-v*dx-u*dy)*k,-960,960)
+    focus.x=clamp(focus.x+(-u*dx+v*dy)*k,west,east)
+    focus.z=clamp(focus.z+(-v*dx-u*dy)*k,-north,-south)
     apply()
   }
   function toGround(x,y) {
@@ -137,7 +148,10 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     const uv=new T.Vector2(2*(evt.clientX-bounds.left)/bounds.width-1,1-2*(evt.clientY-bounds.top)/bounds.height)
     raycaster.setFromCamera(uv,camera)
     const p=raycaster.ray.intersectPlane(street,new T.Vector3())
-    if(p&&Math.abs(p.x)<1095&&Math.abs(p.z)<1053)toGround(p.x,-p.z)
+    if(!p||!ground.covered(p.x,-p.z))return
+    const [x,y]=skywalk.street(p.x,-p.z)
+    if(Math.hypot(x-p.x,y+p.z)>.85)notify('已落在最近可步行街面',2000)
+    toGround(x,y)
   }
   function touch() {
     const [a,b]=pointer.values()
@@ -146,11 +160,17 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
   canvas.addEventListener('pointerdown',e=>{
     canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId)
     pointer.set(e.pointerId,[e.clientX,e.clientY])
+    tap=mode==='atlas'&&pointer.size===1&&e.isPrimary&&e.button===0&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey
+      ?{id:e.pointerId,x:e.clientX,y:e.clientY,tolerance:e.pointerType==='touch'?9:4}:null
     if(pointer.size===2)previousTouch=touch()
   })
   canvas.addEventListener('pointermove',e=>{
     const last=pointer.get(e.pointerId)
     if(!last)return
+    if(tap&&tap.id===e.pointerId){
+      if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=tap.tolerance)return
+      tap=null
+    }
     pointer.set(e.pointerId,[e.clientX,e.clientY])
     if(pointer.size===2) {
       const next=touch()
@@ -166,12 +186,15 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     }
   })
   for(const event of ['pointerup','lostpointercapture','pointercancel'])canvas.addEventListener(event,e=>{
-    pointer.delete(e.pointerId);previousTouch=null
+    const select=event==='pointerup'&&mode==='atlas'&&tap?.id===e.pointerId&&
+      Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=tap.tolerance
+    pointer.delete(e.pointerId);previousTouch=null;tap=null
+    if(select)clickMap(e)
   })
-  canvas.addEventListener('dblclick',e=>{if(orbit())clickMap(e)})
+  canvas.addEventListener('dblclick',e=>{if(mode==='focus')clickMap(e)})
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('wheel',e=>{
-    e.preventDefault();zoom(clamp(e.deltaY*(e.deltaMode===1?.032:.0016),-.3,.3))
+    e.preventDefault();tap=null;zoom(clamp(e.deltaY*(e.deltaMode===1?.032:.0016),-.3,.3))
   },{passive:false})
   const pad=document.getElementById('touchpad'),nub=pad.firstElementChild
   function moveNub(e) {
@@ -187,7 +210,7 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     e.preventDefault();keys.add(e.code)
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
-  window.addEventListener('blur',()=>{keys.clear();pointer.clear();analog.set(0,0)})
+  window.addEventListener('blur',()=>{keys.clear();pointer.clear();tap=null;analog.set(0,0)})
   document.addEventListener('focusin',e=>{if(editable(e.target))keys.clear()})
   function update(dt) {
     const hit=(a,b)=>+(keys.has(a)||keys.has(b))
@@ -203,12 +226,20 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     const v=Math.sin(radians(yaw)),u=Math.cos(radians(yaw))
     const x=rate*(dz*v+dx*u),y=rate*(dz*u-dx*v)
     const n=Math.ceil(Math.hypot(x,y)/.25)
-    for(let i=0;i<n;i++){
-      if(ground.walkable(walk.x+x/n,walk.y))walk.x+=x/n
-      if(ground.walkable(walk.x,walk.y+y/n))walk.y+=y/n
+    function move(u,v){
+      const next=skywalk.surface(u,v,floor)
+      if(next===null)return false
+      walk.x=u;walk.y=v;floor=next
+      return true
     }
-    const outside=Math.hypot(walk.x-origin.x,walk.y-origin.y)>=135
-    if(outside!==shifted){shifted=outside;readout()}
+    for(let i=0;i<n;i++){
+      if(move(walk.x+x/n,walk.y+y/n))continue
+      if(x)move(walk.x+x/n,walk.y)
+      if(y)move(walk.x,walk.y+y/n)
+    }
+    if(atStairs&&(floor||Math.hypot(walk.x-skywalk.entrance.xy[0],walk.y-skywalk.entrance.xy[1])>6))atStairs=false
+    const area=walkingLabel()
+    if(area!==district||floor?.stairs){district=area;readout()}
     if(showMessage){showMessage=false;notify('')}
     apply()
   }
@@ -218,8 +249,9 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
   }
   const state=()=>({mode,level,yaw:(yaw%360+360)%360,pitch,fov,distance,
     xy:orbit()?[focus.x,-focus.z]:[camera.position.x,-camera.position.z],
-    position:camera.position.toArray(),walk:[walk.x,walk.y]})
+    position:camera.position.toArray(),walk:[walk.x,walk.y],skywalk:floor||null})
   return {go,fly,apply,update,zoom,reset,state,toGround,ground,
     setLevel:i=>go(mode,{level:i,keepAngle:[yaw,pitch]}),
+    look:(bearing,tilt)=>{yaw=bearing;pitch=clamp(tilt,-86,86);apply();refresh?.()},
     north:()=>{yaw=0;apply()}}
 }

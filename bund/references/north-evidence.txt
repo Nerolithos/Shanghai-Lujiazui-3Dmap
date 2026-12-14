@@ -1,0 +1,16 @@
+0 27 unavailable 人文地理金融城之老上海建筑（外滩）
+1 28 viewed 【记忆】建筑可阅读：北京东路这幢“邮船”形的大楼里，曾广播过“上海声音”_修缮_历史_设计 (https://www.sohu.com/a/518400867_121106832)
+2 29 viewed 阅读建筑 | 由东方汇理银行蜕变的光大银行大楼_外滩 (https://www.sohu.com/a/336507850_186647)
+3 32 viewed The Peninsula Shanghai | Hotels in Shanghai | Audley Travel UK (https://www.audleytravel.com/china/accommodation/peninsula)
+4 33 viewed 海派城市考古 | 外滩现存最老的建筑，变身艺术展览空间_各区风采_上海市文化和旅游局 (https://whlyj.sh.gov.cn/gqfc/20231214/a8ddf92cfb9d4cdbbb9b6830193d9f77.html)
+5 27 viewed The Bund: The Perfect Setting to Admire Classical Architecture in the Far East - Institute of Classical Architecture & Art (https://www.classicist.org/articles/the-bund-the-perfect-setting-to-admire-classical-architecture-in-the-far-east/)
+6 28 viewed 北京東路２号：格林郵船大楼 | 上海下町写真館2025 (https://ameblo.jp/haichaolu-2025/entry-12901707999.html)
+7 29 viewed File:Banque de l'Indochine Building, Shanghai, Dec 2017.jpg - Wikimedia Commons (https://commons.wikimedia.org/wiki/File%3ABanque_de_l%27Indochine_Building%2C_Shanghai%2C_Dec_2017.jpg)
+8 32 unavailable 上海半島酒店 (https://www.hshgroup.com/zh-hk/our-businesses/hotels/the-peninsula-shanghai)
+9 33 viewed 外滩现存最古老的历史建筑、外滩源第一楼——原英国驻沪总领事馆_新浪新闻 (https://k.sina.cn/article_7072118634_p1a587f76a00100shu7.html)
+27 seven arches / four giant columns. 28 +29 direct and oblique. 32 entrance-only; east wings inferred, not measured. 33 aerial and street images show 4/5/4 and grey tiled roof. All non-OSM dimensions, textures and colors estimated.
+Superseding evidence, records-v2:
+10.jpg #32 riverside street angle (architecture studio), four vertical rows on garden end, thin golden upper shoulders, bronze dark spandrels. https://www.akaia.design/selectedprojects/the-peninsula-shanghai
+11.jpg #27 direct elevation overrides oblique: NINE arches; central five upper bays between piers, with four giant columns. https://www.thepaper.cn/newsDetail_forward_26015574?commTag=true
+14.jpg #32 court second angle https://www.qxtravel.io/properties/the-peninsula-shanghai
+12 HSH unavailable; 13 unrelated and discarded from evidence. End bay widths and upper storey heights remain approximate.

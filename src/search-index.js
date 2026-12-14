@@ -116,12 +116,12 @@ export function createIndex(map) {
   const roads=Array.from(roadsByName,([name,parts])=>{
     const longest=parts.reduce((a,b)=>a.length_m>b.length_m?a:b)
     return {...longest,name,kind:'road',roads:parts,xy:midpoint(parts),
-      aliases:[...new Set([...parts.map(r=>r.name),...(variants[name]||[])])]}
+      aliases:[...new Set([...parts.flatMap(r=>[r.name,...(r.aliases||[])]),...(variants[name]||[])])]}
   })
   const buildings=map.buildings.filter(b=>b.name?.trim()).map(b=>{
     const info=landmarkInfo[b.id]
     return {...b,...info,kind:'building',building:b,
-      aliases:[...(variants[b.id]||[]),...(info?.aliases||[]),...(extra[b.id]||[])]}
+      aliases:[...(b.aliases||[]),...(variants[b.id]||[]),...(info?.aliases||[]),...(extra[b.id]||[])]}
   })
   const entries=[...buildings,...roads]
   const byId=new Map(entries.map(e=>[e.id,e]))

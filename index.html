@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#193835" />
   <meta name="description" content="黄浦江畔，沿街漫步，或登上四个陆家嘴地标。基于开放街图数据的三维城市地图。" />
-  <title>陆家嘴 · 上海城市漫游</title>
+  <title>外滩 × 陆家嘴 · 上海城市漫游</title>
   <link rel="icon" type="image/svg+xml" href="./src/mark.svg"/>
 </head>
 <body>
   <main id="app">
-    <canvas id="city" aria-label="陆家嘴交互三维地图，拖动查看四周，WASD 漫步" tabindex="0"></canvas>
+    <canvas id="city" aria-label="黄浦江两岸三维地图，拖动查看四周，WASD 漫步" tabindex="0"></canvas>
     <div id="vignette" aria-hidden="true"></div>
     <header class="top">
-      <button id="brand" class="paper" title="返回上海中心附近" aria-label="回到上海中心附近"><img src="./src/mark.svg" width="28" height="32" alt="" /><span>陆家嘴<small>LUJIAZUI</small></span></button>
+      <button id="brand" class="paper" title="返回上海中心附近" aria-label="回到上海中心附近"><img src="./src/mark.svg" width="28" height="32" alt="" /><span>浦江两岸<small>SHANGHAI</small></span></button>
       <div id="search"></div>
       <div class="spacer"></div>
       <div class="paper tools">
@@ -28,6 +28,7 @@
           <button data-weather="clear" aria-pressed="true">晴</button>
           <button data-weather="cloudy" aria-pressed="false">多云</button>
           <button data-weather="rain" aria-pressed="false">雨</button>
+          <button data-weather="shafts" aria-pressed="false">丁达尔</button>
         </div>
         <div class="distance-control">
           <label for="distance-softness">远景柔化</label><output id="distance-value" for="distance-softness">关闭</output>
@@ -35,6 +36,7 @@
           <div class="range-ends" aria-hidden="true"><span>清晰</span><span>柔和</span></div>
         </div>
         <p id="weather-note" aria-live="polite">晴天保留自然散射。远景柔化不改变云层遮挡。</p>
+        <button type="button" id="view-shafts" hidden>朝向云隙光</button>
       </section>
       <section class="paper popup" id="layer-panel" hidden>
         <h2>楼宇标注</h2>
@@ -67,18 +69,20 @@
     <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><button id="about">数据说明</button></footer>
     <dialog class="paper" id="manual">
       <button id="dismiss" aria-label="关闭说明"><i data-icon="close"></i></button>
-      <h2>在陆家嘴漫游</h2>
+      <h2>在黄浦江两岸漫游</h2>
       <p>拖动地图环顾，滚轮或双指缩放。点击指南针朝北，点击左下角地图回到指定街区。</p>
       <dl>
         <dt>街面</dt><dd>WASD 或方向键行走，Shift 加速。触屏使用左下摇杆。</dd>
+        <dt>天桥</dt><dd>「天桥入口」把你带到陆家嘴环形天桥的楼梯口。沿台阶上桥，再从另一处楼梯回到地面。</dd>
         <dt>观景</dt><dd>选择四座地标的外望视角。拖动俯仰，滚轮调整焦距。上海中心可切换三个高度。</dd>
-        <dt>鸟瞰</dt><dd>左键旋转，右键或双指拖动平移。双击地面前往最近可行走区域。</dd>
+        <dt>鸟瞰</dt><dd>左键旋转，右键或双指拖动平移。单击或轻触地图进入街面。点到建筑或水面时，会落到附近可走的位置。</dd>
+        <dt>天气</dt><dd>选择「丁达尔」看云隙光与建筑阴影。夜间没有日光束，需把时间调到白天。</dd>
         <dt>检索</dt><dd>按 / 聚焦搜索，选中建筑或街道查看位置。Esc 关闭弹层或清除高亮。</dd>
       </dl>
       <hr />
       <h3>开放地理数据 · 非实测模型</h3>
-      <p>基于 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>。场景约 2.19 × 2.11 千米，按 WGS84 近似投影。地标为参数化重建，部分建筑高度来自<a href="https://doi.org/10.3390/buildings16010093" target="_blank" rel="noopener">建筑研究</a>与<a href="https://doi.org/10.7910/DVN/3LTFEW" target="_blank" rel="noopener">遥感估算</a>。立面、光线、车流和观景视野为模拟，不代表实时交通、开放情况或测量结果。</p>
-      <a class="data-link" id="download-data" download="provenance.json">下载衍生地图数据 ↗</a>
+      <p>基于 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>。浦东陆家嘴与浦西外滩共用同一坐标、光照、天气和检索系统；边界为两份源地图的并集，并不覆盖整个上海。地标为参数化重建，部分建筑高度来自<a href="https://doi.org/10.3390/buildings16010093" target="_blank" rel="noopener">建筑研究</a>与<a href="https://doi.org/10.7910/DVN/3LTFEW" target="_blank" rel="noopener">遥感估算</a>。立面、光线、车流和观景视野为模拟，不代表实时交通、开放情况或测量结果。</p>
+      <a class="data-link" id="download-data" download="shanghai-waterfront-data.json">下载衍生地图数据 ↗</a>
     </dialog>
     <div id="veil" aria-hidden="true"></div>
     <div id="loader" role="status">

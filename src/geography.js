@@ -7,6 +7,8 @@ export const sites = {
 }
 export const origin = {x:120,y:-280,bearing:3,pitch:11}
 
+// A dry waterfront promenade; never spawn inside a historic footprint or the river.
+export const bundOrigin={x:-1338,y:121,bearing:283,pitch:12}
 export function contains(ring,x,y) {
   let result=false
   for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
@@ -35,8 +37,12 @@ export function createGround(map) {
     for (const other of b.other_outlines || [])index(other,b.height_m,b.id)
   }
   for(const w of map.water)index(w,0,w.id)
+  function covered(x,y) {
+    return x>=x1+3 && x<=x2-3 && y>=y1+3 && y<=y2-3 &&
+      (!map.domain || map.domain.some(d=>contains(d.outline,x,y)&&!d.holes.some(h=>contains(h,x,y))))
+  }
   function blocked(x,y,alt=-1,ignore) {
-    if(alt<0 && (x<x1+3 || x>x2-3 || y<y1+3 || y>y2-3))return true
+    if(alt<0 && !covered(x,y))return true
     const candidates=buckets.get(key(x,y))
     if (!candidates)return false
     for(const f of candidates) {
@@ -75,24 +81,28 @@ export function createGround(map) {
     }
     return best
   }
-  return {walkable,nearest,blocked,fittingAngle}
+  return {walkable,nearest,blocked,fittingAngle,covered}
 }
 
 
 // Bound the projected footprint rather than using a fixed camera radius:
 // a nearby corner grows in perspective and the time slider must stay clear.
-export function atlasView(bounds, aspect) {
+export function atlasView(bounds, aspect, skyline=[]) {
   const portrait=aspect<1
   const yaw=portrait?7:31, pitch=portrait?-54:-46, fov=portrait?77:52
   const a=yaw*Math.PI/180, p=-pitch*Math.PI/180, t=Math.tan(fov*Math.PI/360)
   const u=Math.sin(a),v=Math.cos(a), s=Math.sin(p),c=Math.cos(p)
   const shift=portrait?158:314
-  const center=[-shift*u,0,shift*v]
+  const cx=(bounds[0]+bounds[2])*.5, cy=(bounds[1]+bounds[3])*.5
+  const center=[cx-shift*u,0,-cy+shift*v]
   let distance=1000
   for(const x of [bounds[0],bounds[2]]) for(const y of [bounds[1],bounds[3]]) {
-    const transverse=v*x-u*y
-    const longitudinal=u*x+v*y+shift
-    for(const z of [0,68]) {
+    skyline=[...skyline,[x,y,0],[x,y,68]]
+  }
+  for(const [x,y,z] of skyline){
+    const transverse=v*(x-cx)-u*(y-cy)
+    const longitudinal=u*(x-cx)+v*(y-cy)+shift
+    {
       const depth=longitudinal*c-z*s
       const up=longitudinal*s+z*c
       const vertical=up>0?.775:(portrait?.565:.745)

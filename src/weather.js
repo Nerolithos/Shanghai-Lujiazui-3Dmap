@@ -4,6 +4,7 @@ import * as T from 'three'
 // not current observations or a claim about the annual mean cloud base.
 export const banks = Object.freeze({
   clear: [],
+  shafts: [[540,704],[1340,1630]],
   cloudy: [[540, 704], [1340, 1630]],
   rain: [[260, 482], [1060, 1390]]
 })
@@ -51,6 +52,69 @@ function cloudField() {
   return texture
 }
 
+// Project the same moving broken-cloud field into both the sky and the
+// volume. Positive is clear. Use a controlled LOD inside non-uniform ray loops.
+const apertures=/*glsl*/`
+float opening(vec2 xz, float lod){
+  vec2 p=(xz-vec2(7.8,-2.42)*uSeconds)/2460.+vec2(.21,.34);
+  float bank=textureLod(uCloudMap,p,lod).r;
+  float curl=textureLod(uCloudMap,p*3.41+vec2(.001,.003)*uSeconds,lod+1.).g;
+  float tear=textureLod(uCloudMap,p*7.3,lod+2.).g;
+  return .445-(bank*.23+curl*.49+tear*.28);
+}
+`
+
+// Linear HDR pass before tone mapping. March only to the first visible
+// surface and test each point against the sun's actual PCF depth map.
+export const volumeGLSL=/*glsl*/`
+uniform sampler2D uCloudMap;
+uniform float uSeconds,uShafts;
+uniform vec3 uSun,uEye;
+uniform mat4 uUnproject;
+#ifdef SUN_DEPTH
+uniform highp sampler2DShadow uSunDepth;
+uniform mat4 uLightVP;
+#endif
+`+apertures+/*glsl*/`
+float transmittance(vec3 w) {
+  float hole=opening(w.xz+uSun.xz*((540.-w.y)/max(.08,uSun.y)),clamp(w.y*.002,0.,1.));
+  float light=smoothstep(-.007,.111,hole);
+  #ifdef SUN_DEPTH
+    vec3 coord=(uLightVP*vec4(w,1.)).xyz;
+    float edge=max(abs(coord.x-.5),abs(coord.y-.5));
+    if(edge<.50 && coord.z>0. && coord.z<1.){
+      float direct=texture(uSunDepth,coord-vec3(0.,0.,.000085));
+      light*=mix(direct,1.,smoothstep(.44,.5,edge));
+    }
+  #endif
+  return light;
+}
+vec3 shafts(vec3 color, float depth){
+  vec4 h=uUnproject*vec4(vUv*2.-1.,1.,1.);
+  vec3 ray=h.xyz/h.w-uEye;
+  float reach=min(1700.,length(ray)*(depth/uFar));
+  vec3 dir=normalize(ray);
+  if(dir.y>.001)reach=min(reach,max(0.,540.-uEye.y)/dir.y);
+  float start=0.;
+  if(uEye.y>540. && dir.y<-.001)start=(540.-uEye.y)/dir.y;
+  if(reach<=start)return color;
+  float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float sum=0.;
+  float stride=(reach-start)/32.;
+  for(int i=0;i<32;i++){
+    float distanceToEye=start+(float(i)+offset)*stride;
+    vec3 w=uEye+dir*distanceToEye;
+    sum+=transmittance(w)*exp(-distanceToEye*.00155-w.y*.0014);
+  }
+  float forward=max(dot(dir,uSun),0.);
+  float gain=.56+1.20*pow(forward,4.)+.88*pow(forward,16.);
+  // Dense near-ground haze; thinner, clearer air above the solar elevation.
+  gain*=1.-.83*smoothstep(-.19,.13,dir.y-uSun.y);
+  vec3 warm=vec3(1.,.756,.401);
+  return color+warm*(gain*sum*stride*.00132*uShafts);
+}
+`
+
 const weatherGLSL=/*glsl*/`
 uniform sampler2D uCloudMap;
 uniform float uSeconds, uNight, uDusk, uRain, uBank, uProgress, uAlpha, uVisibility;
@@ -80,7 +144,8 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }
 `
-const cloudFragment=weatherGLSL+/*glsl*/`
+const cloudFragment=weatherGLSL+apertures+/*glsl*/`
+uniform float uShafts;
 void main(){
   vec3 ray=vWorld-cameraPosition;
   float dist=length(ray);
@@ -94,6 +159,8 @@ void main(){
   float density=broad.r+(curl.r-.5)*.50+(fine.r-.5)*.24+(fine.g-.5)*.062;
   float lower=mix(.363,.198,uRain)+.072*uBank+.116*edge;
   float cover=smoothstep(lower-.095,lower+.165,density);
+  float broken=uShafts*(1.-uBank);
+  cover=mix(cover,1.-smoothstep(-.04,.094,opening(vWorld.xz-uSun.xz*((vWorld.y-540.)/max(.08,uSun.y)),0.)),broken);
   float phase=pow(max(dot(rd,uSun),0.),5.);
   float scatter=.60+.36*min(1.,uProgress+.2)+.62*(curl.g-.5)+.31*(fine.r-.5);
   scatter*=mix(1.18,.63,smoothstep(.39,.82,density));
@@ -103,6 +170,7 @@ void main(){
   shade*=scatter*(.57+.56*light);
   shade+=vec3(.40,.153,.037)*uDusk*(.46+.54*uProgress)*(1.-uRain*.72);
   shade=mix(shade,vec3(.014,.024,.053)*scatter,uNight);
+  shade*=1.-.76*broken;
   shade+=uDisk*silver;
   shade=mix(shade,uHorizon,.69*smoothstep(1800.,5250.,dist));
   float opacity=uAlpha*cover*(.92+uRain*.16);
@@ -213,7 +281,7 @@ function drops(uniforms) {
 }
 
 export function createWeather(scene,renderer,shared) {
-  let mode='clear',last=0,phase=0,wet=0
+  let mode='clear',last=0,phase=0,wet=0,beams=0
   const root=new T.Group()
   root.name='Weather'
   root.visible=false
@@ -256,9 +324,12 @@ export function createWeather(scene,renderer,shared) {
     const oldPhase=phase, oldWet=wet
     phase=step(phase,Number(mode!=='clear'))
     wet=step(wet,Number(mode==='rain'))
-    const changed=phase!==oldPhase || wet!==oldWet
+    const oldBeams=beams
+    beams=step(beams,Number(mode==='shafts'))
+    const changed=phase!==oldPhase || wet!==oldWet || oldBeams!==beams
     const fade=T.MathUtils.smoothstep(phase,0,1)
     const water=T.MathUtils.smoothstep(wet,0,1)
+    shared.uShafts.value=T.MathUtils.smoothstep(beams,0,1)*T.MathUtils.smoothstep(shared.uSun.value.y,.08,.26)
     shared.uCloud.value=fade
     shared.uRain.value=water
     root.visible=fade>0
@@ -275,7 +346,7 @@ export function createWeather(scene,renderer,shared) {
       const b=T.MathUtils.lerp(banks.cloudy[bank][1],banks.rain[bank][1],water)
       const y=ray?a*progress:a+(b-a)*progress
       mesh.visible=(!atlas || (!ray && bank===0)) &&
-        (!ray || (water<1&&shared.uSun.value.y>.045))
+        (!ray || (water<1&&shared.uSun.value.y>.045&&shared.uShafts.value<.01))
       mesh.material.uniforms.uRange.value.set(a,b)
       mesh.position.set(Math.round(eye.x/145)*145,0,Math.round(eye.z/145)*145)
       mesh.renderOrder=100-Math.abs(eye.y-y)*.02
@@ -283,9 +354,9 @@ export function createWeather(scene,renderer,shared) {
     return changed
   }
   function state() {
-    return {mode,amount:shared.uCloud.value,wetness:shared.uRain.value,banks:banks[mode],drops:root.visible&&rain.visible?count:0,
+    return {mode,volume:shared.uShafts.value,amount:shared.uCloud.value,wetness:shared.uRain.value,banks:banks[mode],drops:root.visible&&rain.visible?count:0,
       cloudSlices:root.visible?stacks.filter(s=>!s.ray&&s.mesh.visible).length:0,
       shaftSlices:root.visible?stacks.filter(s=>s.ray&&s.mesh.visible).length:0}
   }
-  return {select,update,state}
+  return {select,update,state,uniforms}
 }

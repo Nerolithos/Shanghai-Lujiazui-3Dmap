@@ -7,6 +7,8 @@ import { createSearch } from './search.js'
 import { createNavigation } from './navigation.js'
 import { createLight } from './light.js'
 import { createFacades } from './facades.js'
+import { prepareSkywalk } from './skywalk.js'
+import { addPearlDetail } from './pearl-detail.js'
 import { createViewSoftness } from './view-softness.js'
 
 function phase(progress, text) {
@@ -34,13 +36,25 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const {map,model}=await loadCity(phase)
-  phase(.73,'正在绘制路网与车流')
+  const [{map:east,model},{assembleMap,createWaterfront}]=await Promise.all([loadCity(phase),import('./waterfront.js')])
+  phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
+  const west=createWaterfront({renderScene:scene,light})
+  const map=assembleMap(east,west)
+  $('download-data').href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}))
   light.setMap(map)
   const traffic=createTraffic(THREE,scene,map,model)
-  const city=batchCity(scene,model,light)
+  prepareSkywalk(model,map)
+  const city=batchCity(scene,model,light,west.canopies)
   const {buildingNodes,anchors}=city
+  const pearlSource=buildingNodes.get('w40778038')
+  const pearl=addPearlDetail(anchors.get('w40778038'),pearlSource)
+  // Selection operates on the retained source object, not the render batches.
+  const pearlPick=pearl.skin.clone(true)
+  pearlPick.applyMatrix4(pearlSource.matrixWorld.clone().invert())
+  pearlSource.add(pearlPick)
+  pearlSource.updateMatrixWorld(true)
+  for(const [id,node] of west.buildingNodes)buildingNodes.set(id,node)
   const facades=createFacades({scene,map,buildingNodes})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
@@ -74,6 +88,7 @@ async function start(){
     controls.tick(dt)
     const {mode}=nav.state()
     light.update(camera,mode,elapsed)
+    pearl.update(light.night())
     traffic.update(dt,light.night())
     city.updateTrees(camera)
     facades.update(camera,light.night(),mode)
@@ -106,11 +121,11 @@ async function start(){
   const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
     frames:count,quality,draws:softness.stats.draws,triangles:softness.stats.triangles,
     weather:light.weatherState?.(),softness:{...softness.stats},
-    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size},
+    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
     traffic:traffic.stats, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
-    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees}
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map}
   }
   $('app').dataset.ready='true'
   requestAnimationFrame(loop)

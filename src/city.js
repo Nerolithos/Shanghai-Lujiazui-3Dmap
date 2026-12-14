@@ -89,7 +89,7 @@ function combine(parts, textured, lit) {
   return out
 }
 
-export function batchCity(scene, model, light, westTrees=new Map()) {
+export function batchCity(scene, model, light, westTrees=new Map(), replaced=new Set()) {
   const buildingNodes = new Map(), anchors = new Map()
   const batches = new Map(), canopies = new Map(), species = new Set()
   const heroKeys = new Set(['w40778038','w165792123','w10691100','w376075961'])
@@ -97,6 +97,7 @@ export function batchCity(scene, model, light, westTrees=new Map()) {
     if (node.userData.trafficSource || !node.visible) continue
     const osmId = node.userData.osm_id
     if (osmId) buildingNodes.set(osmId, node)
+    if (replaced.has(osmId)) continue // retain source metadata; render the individual replacement only
     const hero = heroKeys.has(osmId) ? osmId : '-'
     const canopy = (node.userData.name || node.name).match(/^LP[\s_/]*Canopy[\s_]*(\d)/i)
     if (canopy) {

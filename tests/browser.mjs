@@ -40,7 +40,7 @@ try {
   assert.equal(start.assets.anchors,4)
   assert.ok(start.traffic.vehicles>500 && start.traffic.sources>1000)
   const car=()=>page.evaluate(()=>{
-    const group=window.__ljz.scene.getObjectByName('Pudong • Road traffic')
+    const group=window.__ljz.traffic.root
     return Array.from(group.children[0].instanceMatrix.array.slice(0,160))
   })
   const firstCars=await car()
@@ -55,7 +55,7 @@ try {
   await page.keyboard.down('w');await page.waitForTimeout(510);await page.keyboard.up('w')
   const next=await read(page)
   assert.ok(Math.hypot(next.walk[0]-start.walk[0],next.walk[1]-start.walk[1])>.35)
-  console.log('Street: real pointer, zoom, keyboard, 1,439 building nodes and traffic motion verified.')
+  console.log('Street: real pointer, zoom, keyboard, 1,437 building nodes and traffic motion verified.')
   for (const [id,h] of [['tower',561],['swfc',474],['jinmao',340.1],['pearl',351]]) {
     await page.click('[data-go='+id+']')
     assert.equal((await read(page)).position[1],h)
@@ -83,7 +83,7 @@ try {
   console.log('Observation deck altitudes and clock verified; atlas metrics:',await read(page))
   await page.click('#layers')
   await page.uncheck('#traffic')
-  assert.equal(await page.evaluate(()=>window.__ljz.scene.getObjectByName('Pudong • Road traffic').visible),false)
+  assert.equal(await page.evaluate(()=>window.__ljz.traffic.root.visible),false)
   await page.check('#traffic')
   await page.click('[data-mode=height]')
   await page.locator('.lz-pin:visible').first().waitFor()

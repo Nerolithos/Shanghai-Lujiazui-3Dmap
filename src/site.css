@@ -173,3 +173,8 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
 .air-source{margin:.23rem 0 .68rem;color:#495b56;font-size:.71rem;line-height:1.35}.air-source a{color:inherit;text-decoration:underline;text-underline-offset:.15em}#air-look,#air-replay{border:1px solid #839992;border-radius:6px;padding:.35rem .65rem;margin-bottom:.4rem}
 
 #air-replay[aria-pressed=true]{background:#174d44;color:#fff;border-color:#174d44}
+
+/* Keep interactive observation levels outside the desktop view toolbar. */
+@media(min-width:781px) and (min-height:581px){
+  #readout:has(#level-switch:not([hidden])){left:calc(var(--edge) + 99px)}
+}

@@ -36,8 +36,8 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic}]=
-    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js')])
+  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks}]=
+    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js')])
   phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
   const west=createWaterfront({renderScene:scene,light})
@@ -49,7 +49,9 @@ async function start(){
   const air=createAirTraffic(scene,map,$('air-status'))
   prepareSkywalk(model,map)
   const streetLamps=createStreetLamps(scene,model)
-  const city=batchCity(scene,model,light,west.canopies)
+  const pudong=createPudongLandmarks(east.buildings)
+  scene.add(pudong.root)
+  const city=batchCity(scene,model,light,west.canopies,pudong.replaced)
   const {buildingNodes,anchors}=city
   const pearlSource=buildingNodes.get('w40778038')
   const pearl=addPearlDetail(anchors.get('w40778038'),pearlSource)
@@ -59,7 +61,8 @@ async function start(){
   pearlSource.add(pearlPick)
   pearlSource.updateMatrixWorld(true)
   west.registerSelections(buildingNodes)
-  const facades=createFacades({scene,map,buildingNodes})
+  for(const [id,pick] of pudong.selections)buildingNodes.set(id,pick)
+  const facades=createFacades({scene,map,buildingNodes,exclude:pudong.replaced})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
     clearSelection:()=>search?.clearSelection()})
@@ -113,6 +116,7 @@ async function start(){
     const {mode}=nav.state()
     light.update(camera,mode,elapsed)
     pearl.update(light.night(),controls.getTime())
+    pudong.update(light.night(),controls.getTime())
     streetLamps.update(light.night())
     traffic.update(dt,light.night(),camera)
     fleet.update(dt,light.night())
@@ -152,7 +156,7 @@ async function start(){
   const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
     frames:count,quality,draws:softness.stats.draws,triangles:softness.stats.triangles,
     weather:light.weatherState?.(),softness:{...softness.stats},
-    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats},
+    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats,pudong:pudong.stats},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
     traffic:traffic.stats, air:{...air.stats}, fleet:{...fleet.stats}, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){

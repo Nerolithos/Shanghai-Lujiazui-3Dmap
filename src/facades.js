@@ -30,13 +30,13 @@ function hash(text) {
   for(const c of text) h=Math.imul(h ^ c.charCodeAt(0),16777619)
   return mix(h)
 }
-const wallsIn = (map,nodes) => {
+const wallsIn = (map,nodes,exclude) => {
   const blocks = new Map(), walls=[]
   const p=new THREE.Vector3(), normal=new THREE.Vector3(), right=new THREE.Vector3()
   const w0=new THREE.Vector3(), normalMatrix=new THREE.Matrix3()
   for (const record of map.buildings) {
     const owner=nodes.get(record.id)
-    if (!owner || record.landmark || !Object.hasOwn(CLADDING,record.material)) continue
+    if (!owner || exclude.has(record.id) || record.landmark || !Object.hasOwn(CLADDING,record.material)) continue
     const residential=record.use==='housing'
     const commercial=record.use==='retail'
     const districtSeed=hash(record.id)
@@ -644,12 +644,12 @@ function facadeMaterial(night,reach,show,panel=false){
   return mat
 }
 
-export function createFacades({scene,map,buildingNodes}) {
+export function createFacades({scene,map,buildingNodes,exclude=new Set()}) {
   const begin=performance.now()
   const layer=new THREE.Group()
   layer.name='Pudong · street elevations'
   scene.add(layer)
-  const {blocks,walls}=wallsIn(map,buildingNodes)
+  const {blocks,walls}=wallsIn(map,buildingNodes,exclude)
   const night={value:0},show={value:0}
   const reach={value:DETAIL_END}
   const material=facadeMaterial(night,reach,show)

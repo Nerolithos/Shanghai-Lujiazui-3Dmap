@@ -1,3 +1,4 @@
+import { lightingProfile } from './pudong-night.js'
 import * as T from 'three'
 import { createTrees } from "./trees.js"
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -39,7 +40,7 @@ export async function loadCity(phase) {
 // Batch each material into one draw regardless of the number of source objects.
 // The GLB contains >8k original nodes. Preserve each source node and its true
 // world transform for precise search highlights, not one giant bounding cube.
-function combine(parts, textured) {
+function combine(parts, textured, lit) {
   let size = 0, indices = 0
   for (const mesh of parts) {
     size += mesh.geometry.attributes.position.count
@@ -47,6 +48,7 @@ function combine(parts, textured) {
   }
   const out = new T.BufferGeometry()
   const position = new Float32Array(size * 3), normal = new Float32Array(size * 3)
+  const district=lit?new Uint16Array(size*3):null
   const colors = new Float32Array(size * 3)
   const uv = textured ? new Float32Array(size * 2) : null
   const ids = size > 65534 ? new Uint32Array(indices) : new Uint16Array(indices)
@@ -56,11 +58,13 @@ function combine(parts, textured) {
     const { geometry: g, material, matrixWorld: matrix } = part
     const attr = g.attributes
     const count = attr.position.count
+    const profile=district?lightingProfile(part):null
     inv.getNormalMatrix(matrix)
     for (let i = 0; i < count; i++) {
       const k = base + i
       v.fromBufferAttribute(attr.position, i).applyMatrix4(matrix).toArray(position, 3 * k)
       v.fromBufferAttribute(attr.normal, i).applyNormalMatrix(inv).toArray(normal, 3 * k)
+      if(district)district.set(profile,3*k)
       material.color.toArray(colors, 3 * k)
       if (uv && attr.uv) {
         uv[k*2] = attr.uv.getX(i)
@@ -75,6 +79,7 @@ function combine(parts, textured) {
     }
     base += count
   }
+  if(district)out.setAttribute('district',new T.BufferAttribute(district,3))
   out.setAttribute('position', new T.BufferAttribute(position, 3))
   out.setAttribute('normal', new T.BufferAttribute(normal, 3))
   out.setAttribute('color', new T.BufferAttribute(colors, 3))
@@ -122,8 +127,8 @@ export function batchCity(scene, model, light, westTrees=new Map()) {
   group.name = 'Lujiazui · efficient view'
   scene.add(group)
   for (const {label, hero, original, parts} of batches.values()) {
-    const geo = combine(parts, Boolean(original.map))
     const material = light.surface(label, original)
+    const geo = combine(parts, Boolean(original.map), material.userData.district)
     const mesh = new T.Mesh(geo, material)
     mesh.castShadow = !['water','asphalt','paver','meadow','pier'].includes(label)
     mesh.receiveShadow = label !== 'water'

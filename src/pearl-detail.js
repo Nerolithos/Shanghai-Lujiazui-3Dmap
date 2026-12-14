@@ -1,3 +1,4 @@
+import { neonSchedule } from './river-night.js'
 import * as T from 'three'
 
 // Registration and observation-belt elevations follow the original keyed GLB
@@ -85,13 +86,14 @@ export function addPearlDetail(anchor,source){
   const skin=pearlSkin()
   skin.applyMatrix4(source.matrixWorld)
   anchor.add(skin)
-  const night={value:0}
+  const night={value:0},neon={value:0}
   for(const [i,mesh] of skin.children.entries()){
     const m=mesh.material
     m.customProgramCacheKey=()=> 'pearl-prism-'+i
     m.onBeforeCompile=s=>{
       s.uniforms.uPearlNight=night
-      s.fragmentShader='uniform float uPearlNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      s.uniforms.uPearlNeon=neon
+      s.fragmentShader='uniform float uPearlNight,uPearlNeon;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float skyline=smoothstep(-.19,.22,reflected.y);
         float horizon=exp(-10.*abs(reflected.y-.06));
@@ -99,9 +101,13 @@ export function addPearlDetail(anchor,source){
         vec3 sky=mix(vec3(.041,.029,.038),vec3(.19,.32,.5),skyline);
         sky+=vec3(.43,.34,.29)*horizon;
         outgoingLight+=(1.-uPearlNight)*sky*(.055+.55*fres+${i?'.014':'.082'});
-        outgoingLight+=uPearlNight*${i?'vec3(.78,.19,.10)':'diffuseColor.rgb*vec3(1.38,.65,1.12)'};
+        float facets=.26+1.45*diffuseColor.r+.19*fres;
+        float latitude=.5+.5*inverseTransformDirection(normal,viewMatrix).y;
+        vec3 wash=mix(vec3(1.,.008,.016),vec3(.68,.013,.39),latitude);
+        vec3 led=${i?'vec3(2.10,.38,.35)':'wash*facets*(.043+1.54*pow(1.-latitude,2.))'};
+        outgoingLight+=uPearlNight*mix(vec3(.012,.014,.017)*facets,led,uPearlNeon);
         #include <opaque_fragment>`)
     }
   }
-  return {skin,update:value=>{night.value=value}}
+  return {skin,update:(value,hours=20)=>{night.value=value;neon.value=neonSchedule(hours)}}
 }

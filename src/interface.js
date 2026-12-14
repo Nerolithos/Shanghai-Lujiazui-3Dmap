@@ -209,7 +209,7 @@ export function setupInterface({map,nav,search,light,traffic,softness,warmSoftne
     const h=Math.floor(minutes/60),m=Math.floor(minutes%60)
     $('time').value=Math.floor(minutes)
     $('clock').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')
-    const phase=h<5?'深夜':h<7?'晨光':h<11?'上午':h<14?'正午':h<17?'午后':h<19?'黄昏':'夜景'
+    const phase=h<6?'深夜内透':h<7?'晨光':h<11?'上午':h<14?'正午':h<17?'午后':h<19?'黄昏':'夜景亮化'
     $('period').textContent='上海 · '+phase
     $('time').setAttribute('aria-valuetext',$('clock').textContent+' '+phase)
     const night=light.setTime(minutes/60)

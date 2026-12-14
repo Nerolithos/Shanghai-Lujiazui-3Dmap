@@ -1,6 +1,8 @@
+import { skylineHeader, skylineShader } from './pudong-night.js'
 import { dressBund } from './waterfront-night.js'
 import * as T from 'three'
 import { createWeather } from './weather.js'
+import { fillRiverLuminaires, neonSchedule, riverLuminaires, waterGlints } from './river-night.js'
 
 const { clamp, smoothstep } = T.MathUtils
 const V = (x, y, z) => new T.Vector3(x,y,z)
@@ -59,7 +61,12 @@ void main() {
     sky=mix(sky,vec3(.91,.975,1.07)*(.55+max(0.,uSun.y)*.47)+vec3(.39,.10,.04)*uDusk,cloud*(1.-uNight)*.52*(1.-uCloud));
     vec2 star=d.xz/(.4+d.y)*376.;
     float s=randomCell(floor(star));
-    sky+=smoothstep(.9955,.9999,s)*uNight*.38*(1.-uCloud*.88)*(1.-smoothstep(.025,.30,length(fract(star)-.5)));
+    // In city light only occasional stars survive, above the horizon haze.
+    sky+=smoothstep(.99935,.99997,s)*uNight*.047*smoothstep(.19,.62,d.y)*(1.-uCloud*.88)
+      *(1.-smoothstep(.025,.30,length(fract(star)-.5)));
+    float glow=exp(-5.9*d.y)*(.50+field(d.xz*5.1)*.47);
+    sky+=vec3(.020,.015,.009)*glow*uNight;
+    sky+=vec3(.009,.012,.016)*uNight*smoothstep(.80,1.45,f)*smoothstep(.06,.39,d.y)*(.38+.62*uCloud);
   }
   // Let the cut edge of the GIS model dissolve into atmospheric ground, not a
   // fabricated extension of Shanghai.
@@ -85,6 +92,9 @@ const waterFragment = environment + /* glsl */`
 varying vec3 vPoint;
 uniform sampler2D uGlow;
 uniform vec4 uRegion;
+uniform float uRiverShow;
+uniform vec4 uRiverLuminaires[5];
+${waterGlints}
 void main(){
   vec3 ray=vPoint-cameraPosition, v=normalize(-ray);
   vec2 xy=vPoint.xz;
@@ -110,7 +120,12 @@ void main(){
   vec3 shoreLights=texture2D(uGlow,uv).rgb;
   vec2 banks=shoreLights.rg;
   float glint=smoothstep(.38,.96,mix(ripples,fine,near*.62));
-  river+=uNight*(banks.x*vec3(1.,.484,.114)+banks.y*vec3(.281,.529,.85))*(.009+.061*glint)*(.45+swell);
+  river+=uNight*(banks.x*vec3(1.,.484,.114)+banks.y*vec3(.281,.529,.85))*(.004+.032*glint)*(.45+swell);
+  if (uNight>.002 && uAtlas<.5) {
+    // Reflect the direction and luminous parts of the actual Pudong skyline,
+    // not a screen-space image. Broken horizontal ripples widen each streak.
+    river+=uNight*skylineGlints(vPoint,r,q,ripples,fine,swell,footprint);
+  }
   // Distorted warm streaks point back to mapped historic blocks, not the ponds.
   float faceWest=smoothstep(.02,.59,v.x);
   float crest=pow(smoothstep(.42,.91,ripples*.42+fine*.58),3.);
@@ -124,6 +139,7 @@ void main(){
 const facade = environment + /* glsl */`
 varying vec3 vPoint;
 uniform float uGlass, uHero, uWarm, uRibbon, uRose;
+${skylineHeader}
 `
 const dress = /* glsl */`
 {
@@ -140,25 +156,7 @@ const dress = /* glsl */`
     outgoingLight=outgoingLight*(.94+.10*rise)+color*weight;
     outgoingLight+=pow(max(0.,dot(uSun,reflected)),18.)*uDisk*.29;
   }
-  // Quantise using the same facade atlas bays used by the Blender model. The
-  // light mask is stable as the clock moves, not white-noise per frame.
-  #ifdef USE_MAP
-    if (uWarm>.001 && uNight>.001 && side>.012) {
-      vec2 tile=vMapUv*vec2(mix(12.,16.,uHero),8.);
-      vec2 f=fract(tile); vec2 block=floor(tile)+floor(n.xz*17.);
-      float shine=randomCell(block);
-      float amount=smoothstep(.50,.64,shine);
-      vec2 margin=mix(vec2(.14,.19),vec2(.055,.123),uGlass);
-      vec2 soft=min(vec2(.113),.35*fwidth(tile));
-      vec2 aperture=smoothstep(margin-soft,margin+soft+.018,min(f,1.-f));
-      vec3 lamp=mix(vec3(.56,.81,.95),vec3(1.,.606,.228),smoothstep(.17,.56,randomCell(block+vec2(27.))));
-      float lights=amount*aperture.x*aperture.y;
-      lights=mix(lights,.192,smoothstep(.57,1.5,length(fwidth(tile))));
-      outgoingLight+=uWarm*uNight*side*lamp*lights*(.52+.21*shine);
-    }
-  #endif
-  if(uRibbon>.01) outgoingLight+=uNight*uRibbon*vec3(.66,.49,.32)*(.57+.43*side);
-  if(uRose>.01)outgoingLight+=uNight*uRose*vec3(.95,.102,.248)*(.48+.29*rise);
+  ${skylineShader}
   outgoingLight*=.9+.1*smoothstep(.1,6.,vPoint.y);
 }
 #include <opaque_fragment>
@@ -248,6 +246,8 @@ export function createLight(scene,renderer) {
     uSun:{value:V(-1,1,0)},uDisk:{value:C(0xffefda)},uHorizon:{value:C(0xf7ebdc)},
     uTop:{value:C(0x4387cc)},uDusk:{value:0},uNight:{value:0},uSeconds:{value:0}
   }
+  uniforms.uRiverShow={value:0}
+  uniforms.uRiverLuminaires={value:riverLuminaires()}
   const weather=createWeather(scene,renderer,uniforms)
   const sky = new T.Mesh(new T.SphereGeometry(4880,32,16),new T.ShaderMaterial({
     vertexShader:customVertex, fragmentShader:skyFragment, uniforms,side:T.BackSide,depthWrite:false
@@ -280,14 +280,15 @@ export function createLight(scene,renderer) {
   function setTime(hour,refreshShadow=true) {
     current=hour
     const s=sunPosition(hour)
+    uniforms.uRiverShow.value=neonSchedule(hour)
     const night=1-smoothstep(s.y,-.147,.079)
     const dusk=smoothstep(s.y,-.15,.023)*(1-smoothstep(s.y,.064,.46))
     const light=smoothstep(s.y,-.062,.26)
     uniforms.uSun.value.copy(s)
     uniforms.uNight.value=night
     uniforms.uDusk.value=dusk
-    uniforms.uTop.value.set(0x428ed4).lerp(prep.set(0x5d88a9),dusk).lerp(prep.set(0x04142e),night)
-    uniforms.uHorizon.value.set(0xe2eef3).lerp(prep.set(0xffb58b),dusk).lerp(prep.set(0x223251),night)
+    uniforms.uTop.value.set(0x428ed4).lerp(prep.set(0x5d88a9),dusk).lerp(prep.set(0x030e25),night)
+    uniforms.uHorizon.value.set(0xe2eef3).lerp(prep.set(0xffb58b),dusk).lerp(prep.set(0x192a48),night)
     uniforms.uDisk.value.set(0xfff0ce).lerp(prep.set(0xff9b47),dusk).multiplyScalar(1.22*(1-night))
     hemi.color.set(0xe6f1ff).lerp(prep.set(0xb8c9ee),dusk).lerp(prep.set(0x7a9fd8),night)
     hemi.groundColor.set(0xe0d0b7).lerp(prep.set(0xde9976),dusk).lerp(prep.set(0x3e4363),night)
@@ -295,7 +296,7 @@ export function createLight(scene,renderer) {
     edge.intensity=.18+.44*light-.04*night
     sun.color.set(0xfff4de).lerp(prep.set(0xffbd76),dusk).lerp(prep.set(0xb2cfff),night)
     sun.intensity=3.32*light+1.11*dusk+.41*night
-    scene.fog.color.set(0xd1e3eb).lerp(prep.set(0xf1bb9e),dusk).lerp(prep.set(0x172742),night)
+    scene.fog.color.set(0xd1e3eb).lerp(prep.set(0xf1bb9e),dusk).lerp(prep.set(0x12233d),night)
     if(uniforms.uCloud.value) {
       const rain=uniforms.uRain.value, cloud=uniforms.uCloud.value
       uniforms.uTop.value.lerp(prep.set(0x768da4).multiplyScalar(.18+.82*light),.26*cloud+.67*rain)
@@ -327,6 +328,7 @@ export function createLight(scene,renderer) {
 
   function setMap({buildings,bounds}) {
     dressBund(scene,uniforms)
+    fillRiverLuminaires(uniforms.uRiverLuminaires.value,buildings)
     // These west-bank planes use different source materials from the east.
     const pavement=scene.getObjectByName('West bank · OSM extents, grade assumed')
     if (pavement) weatherPaving(pavement.material,uniforms,false)
@@ -369,8 +371,8 @@ export function createLight(scene,renderer) {
   function surface(label, original) {
     if (label==='water') return new T.ShaderMaterial({uniforms, vertexShader:customVertex, fragmentShader:waterFragment, side:T.DoubleSide})
     const glazing=/^(?:pearl|jade|navy|mist|bronze|[jtf]glass|tlight|tdeep|lobby|iccOcean|crown)$/.test(label)
-    const windows=/^(?:ivory|brick|chalk|salmon|gallery|works|pearl|jade|navy|mist|bronze|[jtf]glass|tlight|tdeep|lobby)$/.test(label)
-    const ribbon=label==='heroTrim'||label==='fcut'||label==='crown'
+    const windows=/^(?:ivory|brick|chalk|salmon|gallery|works|pearl|jade|navy|mist|bronze|[jtf]glass|tlight|tdeep|lobby|fcut)$/.test(label)
+    const ribbon=label==='heroTrim'||label==='crown'
     const rose=/^(?:rose|plum|petal|pearlMetal)$/.test(label)
     const hero=original.name.startsWith('Pudong')
     const tex=original.map
@@ -383,13 +385,15 @@ export function createLight(scene,renderer) {
       vertexColors:true, side:T.DoubleSide, map:tex,
       metalness:glazing?.13:.015,roughness:glazing?.32:.76
     })
-    mat.customProgramCacheKey=()=> 'lujiazui-facade-1'
+    mat.userData.district=true
+    mat.customProgramCacheKey=()=> 'pudong-suites-1'
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,uniforms,{
+        uShow:uniforms.uRiverShow,uCrown:{value:+(label==='crown')},
         uHero:{value:+hero},uGlass:{value:+glazing},uWarm:{value:windows?(hero?.81:.78):0},
         uRibbon:{value:ribbon?.67:0},uRose:{value:rose?.87:0}
       })
-      shader.vertexShader='varying vec3 vPoint;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vPoint=(modelMatrix*vec4(transformed,1.)).xyz;')
+      shader.vertexShader='attribute vec3 district;flat varying vec3 vDistrict;varying vec3 vPoint;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vDistrict=district;vPoint=(modelMatrix*vec4(transformed,1.)).xyz;')
       shader.fragmentShader=facade+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',dress)
     }
     return mat
@@ -405,7 +409,7 @@ export function createLight(scene,renderer) {
     if (view!==mode || (local && Math.hypot(camera.position.x-focus.x,camera.position.z-focus.z)>66)) {
       mode=view;dirty=true
     }
-    scene.fog.density = (local ? .00054 : view==='atlas' ? .000115 : .00034) * (1 + .29*uniforms.uNight.value)
+    scene.fog.density = (local ? .00054 : view==='atlas' ? .000115 : .00034) * (1 - .18*uniforms.uNight.value)
     if(view!=='atlas') scene.fog.density*=1+uniforms.uCloud.value*.21+uniforms.uRain.value*1.14
     if (dirty && elapsed-lastUpdate>.11) {
       const close=view==='focus'&&camera.position.y<210

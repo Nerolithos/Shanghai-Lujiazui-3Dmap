@@ -1,3 +1,5 @@
+import { interiorShader } from './pudong-night.js'
+import { neonSchedule } from './river-night.js'
 import * as THREE from 'three'
 
 // Near-field exterior kit for the local Lujiazui export. The registered GLB,
@@ -492,7 +494,8 @@ const vertexSnippet=/* glsl */`
   vReal=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
 `
 const fragmentHeader=/* glsl */`
-uniform float nightLevel;
+uniform float nightLevel,activeShow;
+${interiorShader}
 uniform float detailEnd;
 ${glassScreen}
 flat varying vec4 vFront;
@@ -563,12 +566,26 @@ const fragmentSnippet=/* glsl */`
     vec3 sky=glass*(.52+.36*fres)*(.12+.88*lowLight);
     float border=smoothstep(.002,.066,min(min(grid.x,1.-grid.x),min(grid.y,1.-grid.y)));
     float shadeMask=.63+.37*border;
-    vec3 tint=mix(vec3(.60,.812,.921),vec3(1.,.653,.314),smoothstep(.185,.368,temp));
-    float occupied=smoothstep(.48,.58,seed);
-    float interior=occupied*(.28+.27*shade)*(1.-.52*blinds)*(1.-.27*curtain);
-    float strip=smoothstep(.715,.76,grid.y)*(1.-smoothstep(.777,.814,grid.y));
-    interior+=strip*occupied*.24*smoothstep(.1,.41,grid.x)*(1.-smoothstep(.58,.98,grid.x));
-    vec3 lamps=tint*nightLevel*interior*(1.-.3*curtain);
+    vec3 lamps=vec3(0.);
+    if(nightLevel>.001&&!railing){
+      // Suites bridge adjacent windows. Snap to each pane's centre before
+      // looking up the occupancy so that separate props cannot split a room.
+      vec3 right=vec3(norm.z,0.,-norm.x);
+      float coordinate=dot(right,vReal)-(grid.x-.5)*3.4;
+      float storey=floor((vReal.y-(grid.y-.5)*2.75)/3.75);
+      float width=domestic?7.5:18.;
+      float suite=floor(coordinate/width);
+      float wing=floor(dot(norm,vReal)*.11);
+      float level=randCell(vec2(wing,storey));
+      float occupancy=randCell(vec2(suite+wing,storey));
+      float demand=mix(.704,.38,activeShow);
+      float openSuite=smoothstep(demand-.055,demand+.055,.71*level+.39*occupancy);
+      float light=.016+openSuite*(.31+.53*occupancy);
+      vec3 tempLight=mix(vec3(.64,.82,1.),vec3(1.,.845,.62),smoothstep(.26,.82,level));
+      vec3 room=behindGlass(vec2(dot(right,vReal)/width,grid.y),normalize(ray),norm,
+        domestic?1.:0.,occupancy,footprint);
+      lamps=tempLight*nightLevel*room*light*(1.-.36*curtain)*(1.-.48*blinds);
+    }
     if(railing)outgoingLight=mix(outgoingLight*.59,sky,.33);
     else{
       vec3 reflection=outgoingLight*(.239+.071*lowLight)+sky*.76;
@@ -604,7 +621,7 @@ const fragmentSnippet=/* glsl */`
 #include <opaque_fragment>
 `
 
-function facadeMaterial(night,reach,panel=false){
+function facadeMaterial(night,reach,show,panel=false){
   // Opaque GLB first, continuation second, fine detail last. Depth writes
   // keep farther walls behind a nearer wall; no extra framebuffer required.
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:true})
@@ -618,6 +635,7 @@ function facadeMaterial(night,reach,panel=false){
   mat.customProgramCacheKey=()=> panel?'facades-band-v2':'facades-near-v2'
   mat.onBeforeCompile=shader=>{
     shader.uniforms.nightLevel=night
+    shader.uniforms.activeShow=show
     shader.uniforms.detailEnd=reach
     shader.vertexShader=vertexHeader+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+vertexSnippet)
@@ -632,10 +650,10 @@ export function createFacades({scene,map,buildingNodes}) {
   layer.name='Pudong · street elevations'
   scene.add(layer)
   const {blocks,walls}=wallsIn(map,buildingNodes)
-  const night={value:0}
+  const night={value:0},show={value:0}
   const reach={value:DETAIL_END}
-  const material=facadeMaterial(night,reach)
-  const panelMaterial=facadeMaterial(night,reach,true)
+  const material=facadeMaterial(night,reach,show)
+  const panelMaterial=facadeMaterial(night,reach,show,true)
   const catalog=[
     ['sash',WINDOWS.length,windowUnit,1152],
     ['curtain',6,curtain,1792],
@@ -716,9 +734,10 @@ export function createFacades({scene,map,buildingNodes}) {
     for(const key of ['draws','triangles','instances','panel','sash','curtain','plinth','ac','balcony'])stats[key]=0
     for(const slot of slots) {slot.mesh.count=0;slot.mesh.visible=false}
   }
-  function update(camera, nightAmount=0, mode='walk'){
+  function update(camera, nightAmount=0, mode='walk',hours=20){
     if(disposed)return
     night.value=nightAmount
+    show.value=neonSchedule(hours)
     const eye=camera.position
     if(!enabled || mode!=='walk'|| eye.y>65){
       if(layer.visible){layer.visible=false;resetCounts();previous.set(Infinity,Infinity,Infinity)}

@@ -9,6 +9,7 @@ import { createLight } from './light.js'
 import { createFacades } from './facades.js'
 import { prepareSkywalk } from './skywalk.js'
 import { addPearlDetail } from './pearl-detail.js'
+import { createStreetLamps } from './street-lamps.js'
 import { createViewSoftness } from './view-softness.js'
 
 function phase(progress, text) {
@@ -45,6 +46,7 @@ async function start(){
   light.setMap(map)
   const traffic=createTraffic(THREE,scene,map,model)
   prepareSkywalk(model,map)
+  const streetLamps=createStreetLamps(scene,model)
   const city=batchCity(scene,model,light,west.canopies)
   const {buildingNodes,anchors}=city
   const pearlSource=buildingNodes.get('w40778038')
@@ -88,10 +90,11 @@ async function start(){
     controls.tick(dt)
     const {mode}=nav.state()
     light.update(camera,mode,elapsed)
-    pearl.update(light.night())
+    pearl.update(light.night(),controls.getTime())
+    streetLamps.update(light.night())
     traffic.update(dt,light.night())
     city.updateTrees(camera)
-    facades.update(camera,light.night(),mode)
+    facades.update(camera,light.night(),mode,controls.getTime())
     search.update(dt)
     softness.render(scene,camera,mode,dt)
     count++;steps++
@@ -123,7 +126,7 @@ async function start(){
     weather:light.weatherState?.(),softness:{...softness.stats},
     assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
-    traffic:traffic.stats, selection:search.getSelection()?.name || null})
+    traffic:traffic.stats, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
     window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map}
   }

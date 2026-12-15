@@ -31,8 +31,8 @@ function lanes(roads) {
     const h = r.deck_m ?? .24, dz = (r.end_m ?? h) - h;
     const points = [];
     let total = 0;
-    for (const [x,y] of r.points) {
-      const p = { x, y, h, s:0 };
+    for (const [i,[x,y]] of r.points.entries()) {
+      const p = { x, y, h:r.profile_m?.[i]??h, s:0 };
       if (points.length) {
         const delta = distance(points.at(-1), p);
         if (delta < .025) continue;
@@ -42,7 +42,7 @@ function lanes(roads) {
       points.push(p);
     }
     if (!total) continue;
-    for (const p of points) p.h += dz * p.s / total;
+    if (!r.profile_m) for (const p of points) p.h += dz * p.s / total;
     for (let j=1; j<points.length; j++) {
       for (let rev=0; rev<(r.oneway ? 1 : 2); rev++) {
         const a=points[j-1+rev], b=points[j-rev];

@@ -22,7 +22,7 @@ async function run(options, label) {
   await page.locator('#app[data-ready=true]').waitFor({timeout:45000})
   const afterFrames=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   const initial=await page.evaluate(()=>window.__ljz.state().assets.pudong)
-  assert.deepEqual(initial.map(e=>e.id),city.map(e=>e.id))
+  assert.deepEqual(initial.slice(0,4).map(e=>e.id),city.map(e=>e.id))
   let mask
   let maxDraws=0,maxTriangles=0
   for(const target of city){
@@ -33,7 +33,7 @@ async function run(options, label) {
     const highlighted=await page.evaluate(({name,id})=>{
       const q=window.__ljz, stats=q.state()
       const pick=q.scene.getObjectByName('Search • selection')
-      const detail=q.scene.getObjectByProperty('name','Pudong · four individually crafted towers')
+      const detail=q.scene.getObjectByProperty('name','Pudong · individually crafted landmarks')
       return {selection:stats.selection,faces:pick.children.length,items:detail.children.filter(x=>x.userData.osmId===id).length}
     },target)
     assert.equal(highlighted.selection,target.name)

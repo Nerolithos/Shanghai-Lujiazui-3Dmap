@@ -25,7 +25,17 @@ test('two historic bridge walks join the approach ramps in both directions',()=>
     assert.ok(Math.abs(prior.h-.18)<1e-6)
   }
 })
-test('the center carriageway is not registered as a pedestrian floor',()=>{
+test('deck spawn is explicit; no ground snap, truss crossings or rail fallback',()=>{
   const [a,b]=view.nodes.slice(1,3)
-  assert.equal(view.surface((a[0]+b[0])/2,(a[1]+b[1])/2,{h:2.95}),null)
+  const at=d=>a.map((v,k)=>(v+b[k])/2+d*view.normal[k])
+  assert.equal(view.spawn(...at(0)).h,2.8)
+  assert.equal(view.surface(...at(0),null),null)
+  for(const side of [-1,1]){
+    for(const q of [5.65,6.096,6.4,9.86]){
+      assert.equal(view.spawn(...at(side*q)),null)
+      assert.equal(view.obstructs(...at(side*q)),true)
+    }
+    assert.equal(view.spawn(...at(8*side)).h,2.95)
+    assert.equal(view.obstructs(...at(11*side)),false)
+  }
 })

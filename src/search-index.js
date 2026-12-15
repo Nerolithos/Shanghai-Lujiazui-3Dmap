@@ -31,7 +31,9 @@ export const landmarkInfo = {
 }
 const extra = {
   w526005642: ['ifc', '国金商场', '国金', '国金中心', 'IFC Mall', '上海国金中心', '上海国际金融中心'],
-  w423304682: ['上海国金中心二期', 'Shanghai IFC II', 'ifc 2', 'ifc二期'],
+  w423304682: ['上海国金中心二期', 'Shanghai IFC II', 'ifc 2', 'ifc二期','国金中心北塔'],
+  w164968674: ['陆家嘴汇丰银行大楼','上海国金中心一期','国金中心南塔','Shanghai IFC I'],
+  w1274074066: ['上交所','SSE','浦东证券大厦','上海证券大厦','上交所旧址'],
   w965047400: ['恒生银行', '恒生'],
   w135840678: ['China Insurance Building'],
   w525709287: ['浦发银行大厦','陆家嘴浦发大厦','SPDB Tower','Shanghai Pudong Development Bank Tower'],
@@ -39,9 +41,9 @@ const extra = {
   w164957811: ['陆家嘴中银大厦','中国银行浦东大厦','Bank of China Tower Shanghai'],
   w164971470: ['交银大厦','交行大厦','交通银行金融大厦','Bank of Communications Financial Tower'],
   w40778072: ['国际会议中心', 'SICC'],
+  w520990201: ['平安金融大厦','上海平安大厦','陆家嘴平安大厦','Shanghai Ping An Finance Tower'],
   w40779113: ['正大', 'Super Brand Mall'],
   w10639412: ['东昌路渡口','东昌路轮渡','东昌路码头'],
-  w1274074066: ['上交所','SSE'],
   w803292747: ['Museum of Art Pudong','MAP美术馆'],
 }
 const roadNames = {

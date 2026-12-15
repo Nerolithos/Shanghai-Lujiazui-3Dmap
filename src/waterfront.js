@@ -1,3 +1,4 @@
+import { westGrade } from '../bund/west-bridge-grades.js'
 import { addHighrises, highriseHeights } from '../bund/highrise-detail.js'
 import { createMemorial } from '../bund/memorial.js'
 import * as T from 'three'
@@ -47,7 +48,9 @@ const roadData=()=>west.roads.filter(r=>roadIds.has(r.id)).map(r=>{
   const walk=!roadClass.test(r.kind), bridge=t.bridge==='yes'
   const lanes=Math.max(1,parseInt(t.lanes)||((t.oneway==='yes'||t.oneway==='-1'||walk)?1:2))
   const reverse=t.oneway==='-1', oneway=reverse||t.oneway==='yes'||t.junction==='roundabout'
-  const points=(reverse?[...r.line].reverse():r.line).map(westXY)
+  const grade=westGrade(r),line=grade?.line??r.line
+  const points=(reverse?[...line].reverse():line).map(westXY)
+  const profile_m=reverse?grade?.heights.toReversed():grade?.heights
   const bridgeRoad=r.id==='w27498117'
   const bridgeWalk=r.id==='w431722284'||r.id==='w431722285'
   const bridgeIn=r.id==='w144960887',bridgeOut=r.id==='w144968539'
@@ -56,7 +59,8 @@ const roadData=()=>west.roads.filter(r=>roadIds.has(r.id)).map(r=>{
   return {id:r.id,name:westNames[r.id]||r.name||'',class:r.kind,points,
     aliases:[t['name:en'],t['name:zh-Hant'],t.alt_name,t['alt_name:en']].filter(Boolean),
     width:bridgeRoad||bridgeIn||bridgeOut?11.2:bridgeWalk?3.6:approxWidth(r.kind,t),width_source:t.width?'osm':'inferred',
-    lanes,walk,bridge,oneway,deck_m,...(end_m===undefined?{}:{end_m}),length_m:points.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0)}
+    lanes,walk,bridge,oneway,deck_m,...(end_m===undefined?{}:{end_m}),
+    ...(profile_m?{profile_m,deck_m:profile_m[0],end_m:profile_m.at(-1)}:{}),length_m:points.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0)}
 })
 const worldRings=p=>[p.outline,...(p.holes||[])].map(r=>r.map(([x,y])=>[x,-y]))
 const material=(name,color,roughness=.88)=>new T.MeshStandardMaterial({name,color,roughness})

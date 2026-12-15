@@ -1,3 +1,4 @@
+import { westGrade } from './west-bridge-grades.js'
 import { installPedestrianMall } from './nanjing.js'
 import * as T from 'three';
 import {createWaibaidu,waibaiduWays} from './waibaidu.js'
@@ -28,8 +29,18 @@ function ribbon(line, width, y, height=0) {
  for(let i=0;i<pts.length;i++){
   const [x,z]=pts[i], left=side(pts[Math.max(0,i-1)],pts[i===0?1:i]),right=side(pts[i===pts.length-1?i-1:i],pts[Math.min(pts.length-1,i+1)]);
   const sx=left[0]+right[0],sz=left[1]+right[1], m=Math.hypot(sx,sz)||1, w=Math.min(width*.78,width*.5/Math.max(.55,(sx*right[0]+sz*right[1])/m));
-  pos.push(x+sx/m*w,y,z+sz/m*w,x-sx/m*w,y,z-sz/m*w);
+  const level=Array.isArray(y)?y[i]:y;
+  pos.push(x+sx/m*w,level,z+sz/m*w,x-sx/m*w,level,z-sz/m*w);
   if(i){const n=(i-1)*2;idx.push(n,n+2,n+1,n+1,n+2,n+3)}
+ }
+ // Close the deck underside and both fascias without another draw call.
+ if(height>0){
+  const n=pos.length/3,faces=idx.length;
+  for(let i=0;i<n;i++)pos.push(pos[3*i],Math.max(-.015,pos[3*i+1]-height),pos[3*i+2]);
+  for(let j=0;j<faces;j+=3)idx.push(n+idx[j+2],n+idx[j+1],n+idx[j]);
+  const side=(a,b)=>idx.push(b,a,n+a,b,n+a,n+b);
+  for(let i=0;i<n-2;i+=2){side(i,i+2);side(i+3,i+1)}
+  side(1,0);side(n-2,n-1);
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
@@ -66,7 +77,8 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
  for(const row of data.roads||[]) {
   if(roadIds&&!roadIds.has(row.id))continue;
   if(waibaiduWays.has(row.id)&&hasWaibaidu)continue;
-  const line=row.line;if(!Array.isArray(line)||line.length<2)continue;
+  if(!Array.isArray(row.line)||row.line.length<2)continue;
+  const profile=westGrade(row),line=profile?.line??row.line;
   const kind=row.kind||'service', tags=row.tags||{};
   if(tags.tunnel==='yes'||tags.location==='underground')continue;
   const foot=/footway|path|steps|pedestrian|cycleway/.test(kind);
@@ -76,13 +88,16 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
   const widths=approxWidth(kind,tags);
   const rowKey=cls;
   if(!rs.has(rowKey))rs.set(rowKey,[]);
-  rs.get(rowKey).push(ribbon(line,widths,y));
+  const depth=profile ? (foot ? .13 : .48) : 0;
+  rs.get(rowKey).push(ribbon(line,widths,profile?.heights??y,depth));
   if(cls==='main'){
    if(!rs.has('mark'))rs.set('mark',[]);
    let phase=(colorSeed(row.id)%12);
    for(let i=1;i<line.length;i++){
     const [a,b]=[line[i-1],line[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    for(let d=phase;d+2.0<l;d+=12){const at=t=>[a[0]+(b[0]-a[0])*t/l,a[1]+(b[1]-a[1])*t/l];rs.get('mark').push(ribbon([at(d),at(d+2.0)],.15,y+.008));}
+    for(let d=phase;d+2.0<l;d+=12){const at=t=>[a[0]+(b[0]-a[0])*t/l,a[1]+(b[1]-a[1])*t/l];const h=profile?.heights;
+      const height=t=>h?h[i-1]+(h[i]-h[i-1])*t/l+.008:y+.008;
+      rs.get('mark').push(ribbon([at(d),at(d+2.0)],.15,[height(d),height(d+2)]));}
     phase=(phase-l%12+12)%12;
    }
   }

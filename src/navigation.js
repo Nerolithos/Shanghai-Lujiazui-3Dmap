@@ -20,7 +20,7 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
   let walk={...origin},mode='walk',level=0,yaw=origin.bearing,pitch=origin.pitch,fov=76,distance=1000,searchTarget=null
   let previousTouch=null,showMessage=true, district=""
   const [west,south,east,north]=map.bounds
-  const walkingLabel=()=>floor ? (floor.id==='waibaidu'?'外白渡桥 · 人行步道':floor.stairs?'步行天桥 · 楼梯':floor.id==='w48876367'?'陆家嘴环形天桥':'浦东 · 步行天桥') :
+  const walkingLabel=()=>floor ? (floor.id==='waibaidu'?(floor.lane?'外白渡桥 · 桥面':'外白渡桥 · 人行步道'):floor.stairs?'步行天桥 · 楼梯':floor.id==='w48876367'?'陆家嘴环形天桥':'浦东 · 步行天桥') :
     atStairs ? '陆家嘴环形天桥 · 入口' : Math.hypot(walk.x-origin.x,walk.y-origin.y)<135 ? "上海中心 · 南广场" : walk.x< -1120 ? "外滩 · 黄浦江畔" : "陆家嘴街区"
   const veil=document.getElementById('veil')
   const mobile=()=>innerWidth<780
@@ -63,7 +63,8 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
       if(options.reset||options.xy){floor=false;atStairs=!!options.atStairs}
       if(options.reset)walk={...origin}
       if(options.xy) {
-        const [x,y]=skywalk.street(...options.xy)
+        floor=skywalk.bridgeSpawn?.(...options.xy)??false
+        const [x,y]=floor?options.xy:skywalk.street(...options.xy)
         walk={x,y,bearing:options.bearing??yaw,pitch:options.lookUp??9}
       }
       if(!floor&&!skywalk.underpass(walk.x,walk.y))[walk.x,walk.y]=skywalk.street(walk.x,walk.y)
@@ -149,6 +150,7 @@ export function createNavigation({canvas,camera,map,anchors,notify,changed,clear
     raycaster.setFromCamera(uv,camera)
     const p=raycaster.ray.intersectPlane(street,new T.Vector3())
     if(!p||!ground.covered(p.x,-p.z))return
+    if(skywalk.bridgeSpawn?.(p.x,-p.z))return toGround(p.x,-p.z)
     const [x,y]=skywalk.street(p.x,-p.z)
     if(Math.hypot(x-p.x,y+p.z)>.85)notify('已落在最近可步行街面',2000)
     toGround(x,y)

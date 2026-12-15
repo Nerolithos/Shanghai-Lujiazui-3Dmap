@@ -36,23 +36,29 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks}]=
-    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js')])
+  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks,applyPudongLandmarkHeights},{createWestStreetLife}]=
+    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js'),import('../bund/west-street-life.js')])
   phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
   const west=createWaterfront({renderScene:scene,light})
-  const map=assembleMap(east,west)
+  const eastBuildings=applyPudongLandmarkHeights(east.buildings)
+  const map=assembleMap({...east,buildings:eastBuildings},west)
   $('download-data').href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}))
   light.setMap(map)
+  const westStreet=createWestStreetLife({scene,map,canopies:west.canopies})
   const traffic=createTraffic(THREE,scene,map,model,createFleetTemplates())
   const fleet=createRiverFleet(scene,model,map)
   const air=createAirTraffic(scene,map,$('air-status'))
   prepareSkywalk(model,map)
   const streetLamps=createStreetLamps(scene,model)
-  const pudong=createPudongLandmarks(east.buildings)
+  const pudong=createPudongLandmarks(eastBuildings)
   scene.add(pudong.root)
   const city=batchCity(scene,model,light,west.canopies,pudong.replaced)
   const {buildingNodes,anchors}=city
+  for(const [id,anchor] of pudong.viewAnchors){
+    if(anchor.userData.overlay&&anchors.has(id))anchor.add(anchors.get(id))
+    anchors.set(id,anchor)
+  }
   const pearlSource=buildingNodes.get('w40778038')
   const pearl=addPearlDetail(anchors.get('w40778038'),pearlSource)
   // Selection operates on the retained source object, not the render batches.
@@ -118,6 +124,7 @@ async function start(){
     pearl.update(light.night(),controls.getTime())
     pudong.update(light.night(),controls.getTime())
     streetLamps.update(light.night())
+    westStreet.update(camera,light.night())
     traffic.update(dt,light.night(),camera)
     fleet.update(dt,light.night())
     air.update(camera,light.night(),mode)
@@ -157,7 +164,7 @@ async function start(){
     frames:count,quality,draws:softness.stats.draws,triangles:softness.stats.triangles,
     weather:light.weatherState?.(),softness:{...softness.stats},
     assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats,pudong:pudong.stats},
-    street:{trees:{...city.updateTrees.stats},facades:{...facades.stats}},
+    street:{trees:{...city.updateTrees.stats},facades:{...facades.stats},west:{...westStreet.stats}},
     traffic:traffic.stats, air:{...air.stats}, fleet:{...fleet.stats}, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
     window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map,air,fleet,traffic}

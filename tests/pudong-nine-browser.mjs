@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
+import {pudongLandmarks} from '../src/pudong-landmarks.js'
 
 const preview=process.env.MAP_URL||'http://127.0.0.1:4210'
 const out=new URL('../.test-output/nine-landmarks/',import.meta.url)
@@ -40,7 +41,7 @@ test('nine landmark exteriors, four decks and west landscape in production Chrom
     await page.locator('[data-go=walk]').click()
     const start=await page.evaluate(()=>window.__ljz.state())
     assert.equal(start.assets.anchors,4)
-    assert.equal(start.assets.pudong.length,16)
+    assert.equal(start.assets.pudong.length,pudongLandmarks.length)
     const field=page.locator('#map-search')
     for(const [id,name] of views) {
       await field.fill(name)
@@ -111,7 +112,7 @@ test('nine landmark exteriors, four decks and west landscape in production Chrom
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
       await page.screenshot({path:new URL(file+'.jpg',out).pathname,type:'jpeg',quality:91})
     }
-    console.log(JSON.stringify({landmarks:start.assets.pudong.slice(7),quality}))
+    console.log(JSON.stringify({landmarks:start.assets.pudong.slice(7,16),quality}))
     assert.deepEqual(faults,[])
     const sheet=await browser.newPage({viewport:{width:1512,height:1800}})
     await sheet.setContent(`<!doctype html><meta charset=utf-8><style>

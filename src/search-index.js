@@ -124,7 +124,7 @@ export function createIndex(map) {
     return {...longest,name,kind:'road',roads:parts,xy:midpoint(parts),
       aliases:[...new Set([...parts.flatMap(r=>[r.name,...(r.aliases||[])]),...(variants[name]||[])])]}
   })
-  const buildings=map.buildings.filter(b=>b.name?.trim()).map(b=>{
+  const buildings=map.buildings.filter(b=>!b.partOf && b.name?.trim()).map(b=>{
     const info=landmarkInfo[b.id]
     return {...b,...info,kind:'building',building:b,
       aliases:[...(b.aliases||[]),...(variants[b.id]||[]),...(info?.aliases||[]),...(extra[b.id]||[])]}

@@ -305,3 +305,5 @@ function exchange(){
   box(-27,167,0,.28,26,.28,white)
   return finish()
 }
+
+export { studio as riverStudio }

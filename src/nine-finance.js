@@ -8,7 +8,7 @@ const at=([x,z],h)=>[x,h,z]
 const rectangle=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
 const radial=(x,z,r,n=16)=>Array.from({length:n},(_,i)=>[x+r*Math.cos(2*Math.PI*i/n),z+r*Math.sin(2*Math.PI*i/n)])
 const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
-function workshop(record,story){
+export function workshop(record,story){
   const group=new T.Group(),palette=new Map(),night={value:0}
   group.position.set(record.xy[0],0,-record.xy[1])
   const buffers=['Limestone & stainless extrusions','Low-E curtain wall','Cornice luminaires','Enamel signage'].map(name=>({name,p:[],c:[],uv:[],ix:[]}))

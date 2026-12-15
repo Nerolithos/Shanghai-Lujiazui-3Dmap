@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addFrontRoof } from './front-roofs.js'
 import { sassoonStreet, palaceStreet, palaceCorners } from './nanjing.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -1252,7 +1253,7 @@ function putSurface(group,edge,h,depth,d,recipe){
  return face
 }
 export const bundBuildings=defs.map(({build,palette,side,...d})=>({ ...d, height:d.facadeHeight+(d.heightAbove||0), modeled:true }))
-export function makeFrontline(data){
+export function makeFrontline(data,{detailRoofs=true}={}){
  const group=new THREE.Group();group.name='Bund · individually authored waterfront elevations'
  const handled=new Set(), entries=[], missing=[]
  const byId=new Map(data.buildings.map(b=>[b.id,b]))
@@ -1353,11 +1354,14 @@ export function makeFrontline(data){
        })
      }
    }
+   const roof=detailRoofs?addFrontRoof({
+     body,building:b,ring,edge:e,height:h,depth,palette:d.palette,address:d.address,byId,
+   }):null
    const actualBox=new THREE.Box3().setFromObject(body)
    const top=+actualBox.max.y.toFixed(2)
    const entry={id:d.address,address:d.address,osmId:b.id,usedExactFootprint:true,extra:d.extra??[],
      name:d.name,nameEn:d.nameEn,year:d.year,style:d.style,appearance:d.appearance,
-     sources:d.sources,height:top, facadeHeight:h,
+     sources:d.sources,height:top,facadeHeight:h,...(roof?{roof}:{}),
      heightSource:d.heightSource??'visual interpretation; not surveyed',
      sourceOSMHeight:b.height,sourceOSMHeightKind:b.heightSource,
      center:[e.x,0,e.z],front:[e.x,0,e.z],frontage:e.l, direction:[e.nx,e.nz],approximateFacade:true

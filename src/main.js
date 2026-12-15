@@ -36,12 +36,12 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks,applyPudongLandmarkHeights},{createWestStreetLife}]=
-    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js'),import('../bund/west-street-life.js')])
+  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks,applyPudongLandmarkHeights},{createWestStreetLife},{createDongchangSite,applyDongchangMetadata,schoolSite}]=
+    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js'),import('../bund/west-street-life.js'),import('./dongchang-site.js')])
   phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
   const west=createWaterfront({renderScene:scene,light})
-  const eastBuildings=applyPudongLandmarkHeights(east.buildings)
+  const eastBuildings=applyDongchangMetadata(applyPudongLandmarkHeights(east.buildings))
   const map=assembleMap({...east,buildings:eastBuildings},west)
   $('download-data').href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}))
   light.setMap(map)
@@ -52,8 +52,11 @@ async function start(){
   prepareSkywalk(model,map)
   const streetLamps=createStreetLamps(scene,model)
   const pudong=createPudongLandmarks(eastBuildings)
-  scene.add(pudong.root)
-  const city=batchCity(scene,model,light,west.canopies,pudong.replaced)
+  const school=createDongchangSite(eastBuildings)
+  scene.add(pudong.root,school.group)
+  const replaced=new Set([...pudong.replaced,...school.replaced])
+  const canopies=new Map([...west.canopies,...school.group.canopies||[]])
+  const city=batchCity(scene,model,light,canopies,replaced)
   const {buildingNodes,anchors}=city
   for(const [id,anchor] of pudong.viewAnchors){
     if(anchor.userData.overlay&&anchors.has(id))anchor.add(anchors.get(id))
@@ -68,7 +71,9 @@ async function start(){
   pearlSource.updateMatrixWorld(true)
   west.registerSelections(buildingNodes)
   for(const [id,pick] of pudong.selections)buildingNodes.set(id,pick)
-  const facades=createFacades({scene,map,buildingNodes,exclude:pudong.replaced})
+  buildingNodes.set(schoolSite.id,school.selection)
+  if(school.group.annexe)buildingNodes.set(schoolSite.annex,school.group.annexe)
+  const facades=createFacades({scene,map,buildingNodes,exclude:replaced})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
     clearSelection:()=>search?.clearSelection()})
@@ -123,6 +128,7 @@ async function start(){
     light.update(camera,mode,elapsed)
     pearl.update(light.night(),controls.getTime())
     pudong.update(light.night(),controls.getTime())
+    school.group.userData.setNight?.(light.night())
     streetLamps.update(light.night())
     westStreet.update(camera,light.night())
     traffic.update(dt,light.night(),camera)

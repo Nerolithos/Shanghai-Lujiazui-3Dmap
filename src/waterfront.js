@@ -1,3 +1,10 @@
+import { civicBuildings, civicEntries } from '../bund/civic-places.js'
+import { editionEntry } from '../bund/edition.js'
+import { daimaruEntry } from '../bund/daimaru.js'
+import { northEntries } from '../bund/puxi-north63.js'
+import { centralEntries } from '../bund/puxi-central63.js'
+import { southEntries } from '../bund/puxi-south63.js'
+import { midEntries } from '../bund/puxi-mid63.js'
 import { westGrade } from '../bund/west-bridge-grades.js'
 import { addHighrises, highriseHeights } from '../bund/highrise-detail.js'
 import { createMemorial } from '../bund/memorial.js'
@@ -13,6 +20,9 @@ import { makeFrontline } from '../bund/facades.js'
 
 const {dx,dy}=join
 export const twoBanks=join
+export const puxiEntries=Object.freeze([
+  editionEntry,daimaruEntry,...northEntries,...centralEntries,...midEntries,...southEntries,
+])
 export const westXY=([x,z])=>[x+dx,dy-z]
 const roadIds=new Set(join.roadIds)
 const westNames={w27498117:'外白渡桥'}
@@ -284,7 +294,10 @@ export function createWaterfront({renderScene,light}={}){
   const adjusted={...west,buildings:west.buildings.map(b=>b.id in highriseHeights?{
     ...b,height:highriseHeights[b.id],heightSource:DOC_HEIGHTS.has(b.id)?'documented':b.heightSource
   }:b)}
-  const custom=new Set(Object.keys(highriseHeights))
+  const {civic,suppressed,partOwners}=civicBuildings(adjusted.buildings,night,puxiEntries)
+  for(const id of civic.keys())if(skip.has(id))throw Error('浦西地标与既有地标或图幅冲突 · '+id)
+  for(const id of partOwners.keys())if(skip.has(id))throw Error('浦西地标附楼与既有地标或图幅冲突 · '+id)
+  const custom=new Set([...Object.keys(highriseHeights),...suppressed])
   const context=createContext(adjusted,{skip,night,drawGround:false,drawWater:false,roadIds,preview:!!renderScene,
     frontline:fine.group,addTree:renderScene?pose:null,massingHidden:new Set([CENTER,WESTIN,...custom]),roofExclusions:custom})
   const places=new Map(adjusted.buildings.map(b=>[b.id,b]))
@@ -305,6 +318,20 @@ export function createWaterfront({renderScene,light}={}){
   }
   for(const o of context.buildings){
     const id=o.userData.id, record=mergeRecord(places.get(id),null,[])
+    const detail=civic.get(id)
+    const parent=partOwners.get(id)
+    if(parent)record.partOf=parent // preserve original footprint/collision, omit duplicate search
+    if(detail)Object.assign(record,{
+      name:detail.name,aliases:[...(detail.aliases||[]),...record.aliases,...(detail.parts||[]).flatMap(part=>{
+        const p=places.get(part)
+        return p?.name?[p.name]:[]
+      })],
+      height_m:detail.height??record.height_m,height_source:detail.heightSource||'heritage_visual',landmark:'heritage',
+      ...(detail.year?{year:detail.year,yearKind:detail.yearKind||'建成'}:{}),
+      ...(detail.floors?{floors:detail.floors}:{}),
+      ...(detail.facadeNormal?{facadeNormal:detail.facadeNormal}:{}),
+      ...(detail.sources?.length?{sources:detail.sources}:detail.source?{sources:[detail.source]}:{}),
+    })
     records.push(record)
     if(renderScene){
       // Non-rendered but world-positioned OSM volumes for green selection.
@@ -313,7 +340,11 @@ export function createWaterfront({renderScene,light}={}){
     o.userData.osm_id=id
     buildingNodes.set(id,o)
   }
-  const towers=addHighrises(adjusted.buildings.filter(b=>!skip.has(b.id)),context.group,night)
+  const towers=addHighrises(adjusted.buildings.filter(b=>!skip.has(b.id)&&!suppressed.has(b.id)),context.group,night)
+  for(const [id,{group:detail}] of civic){
+    context.group.add(detail)
+    buildingNodes.set(id,detail)
+  }
   const specials=new Set([CENTER,WESTIN,...custom])
   context.group.traverse(node=>{
     if(specials.has(node.userData.osm_id))buildingNodes.set(node.userData.osm_id,node)
@@ -353,7 +384,7 @@ export function createWaterfront({renderScene,light}={}){
       nodes.set(continuation,combined)
     }
   }
-  return {group,registerSelections,buildingNodes,records,roads,water,canopies,stats:{heritage:fine.entries.length,craftedRoofs:context.craftedRoofs,towers:towers.size,memorial:1,context:context.buildings.length,draws,backgroundBatches:windowSet.children.length}}
+  return {group,registerSelections,buildingNodes,records,roads,water,canopies,stats:{heritage:fine.entries.length,craftedRoofs:context.craftedRoofs,independentRoofs:fine.entries.filter(e=>e.roof).length,civic:civicEntries.length,puxiDetails:civic.size-civicEntries.length,towers:towers.size,memorial:1,context:context.buildings.length,draws,backgroundBatches:windowSet.children.length}}
 }
 export function assembleMap(east,west){
   const extensions=new Map(west.records.filter(r=>r.seamOf).map(r=>[r.seamOf,r]))

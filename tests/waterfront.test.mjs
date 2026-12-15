@@ -81,5 +81,8 @@ test('verified landmark elevations and detailed spans are discoverable without d
   assert.equal(bridge.width,11.2)
   assert.equal(bridge.deck_m,2.8)
   assert.equal(map.roads.find(r=>r.id==='w144960887').end_m,bridge.deck_m)
-  assert.ok(west.stats.towers>=60)
+  // Five of the 60 earlier profile models now have individual replacements.
+  const replaced=['w378107140','w378107236','w232498681','w380340010','w447017703']
+  for(const id of replaced)assert.equal(west.buildingNodes.get(id)?.userData.buildingId,id)
+  assert.ok(west.stats.towers+replaced.length>=60)
 })

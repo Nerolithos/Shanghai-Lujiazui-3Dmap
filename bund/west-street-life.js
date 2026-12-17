@@ -1,3 +1,4 @@
+import {nearNewPortal} from '../src/metro-access-layout.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createGround } from '../src/geography.js'
@@ -77,7 +78,10 @@ export function planWestStreets(map,canopies=new Map()){
       }
     }
   }
-  return {trees,lamps}
+  // Prune after layout: removing a candidate in the loop would perturb
+  // random choices and tree spacing in entirely different districts.
+  return {trees:trees.filter(t=>!nearNewPortal(t.x,t.y,t.height*.42)),
+    lamps:lamps.filter(p=>!nearNewPortal(p.x,p.y,1.1))}
 }
 
 // Exfoliating plane bark over the limb tile of our own atlas. No changes

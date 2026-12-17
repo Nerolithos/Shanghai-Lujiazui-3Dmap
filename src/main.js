@@ -36,16 +36,24 @@ async function start(){
   const scene=new THREE.Scene()
   const camera=new THREE.PerspectiveCamera(70,1,.25,6750)
   const light=createLight(scene,renderer)
-  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks,applyPudongLandmarkHeights},{createWestStreetLife},{createDongchangSite,applyDongchangMetadata,schoolSite}]=
-    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js'),import('../bund/west-street-life.js'),import('./dongchang-site.js')])
+  const [{map:east,model},{assembleMap,createWaterfront},{createRiverFleet},{createAirTraffic},{createFleetTemplates},{createTraffic},{createPudongLandmarks,applyPudongLandmarkHeights},{createWestStreetLife},{createDongchangSite,applyDongchangMetadata,schoolSite},{createMetro},{applyCity25,createCity25,city25Ids},{addInlandPlaces,createInlandParks},{applyPromenade,createPromenade,promenadeIds},{createCenturySquare,centurySquareSite},{streetRegistry,applyStreetEntries,createStreetLayer}]=
+    await Promise.all([loadCity(phase),import('./waterfront.js'),import('./river-fleet.js'),import('./air-traffic.js'),import('./fleet-templates.js'),import('./traffic.js'),import('./pudong-landmarks.js'),import('../bund/west-street-life.js'),import('./dongchang-site.js'),import('./metro.js'),import('./city25.js'),import('./puxi-inland.js'),import('./nanjing-promenade.js'),import('./nanjing-century-square.js'),import('./nanjing70.js')])
   phase(.70,'正在接合黄浦江两岸与外滩立面')
   await frame()
-  const west=createWaterfront({renderScene:scene,light})
+  const west=createWaterfront({renderScene:scene,light,model,eastBounds:east.bounds,extraReplaced:new Set([...city25Ids,...promenadeIds,...streetRegistry.ids])})
   const eastBuildings=applyDongchangMetadata(applyPudongLandmarkHeights(east.buildings))
   const map=assembleMap({...east,buildings:eastBuildings},west)
+  map.buildings=applyStreetEntries(applyPromenade(applyCity25(map.buildings)),streetRegistry)
+  addInlandPlaces(map)
+  const square=createCenturySquare(map)
+  const {siteWalls:squareWalls,...squareCore}=centurySquareSite
+  map.siteWalls=[...(map.siteWalls||[]),{...squareCore,id:'century-kaleidoscope'},
+    ...squareWalls.map((w,i)=>({...w,id:'century-wall-'+i}))]
+  const publicTrees=new Map([...west.canopies,...square.canopies])
   $('download-data').href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}))
   light.setMap(map)
-  const westStreet=createWestStreetLife({scene,map,canopies:west.canopies})
+  const inland=createInlandParks(scene,map)
+  const westStreet=createWestStreetLife({scene,map,canopies:publicTrees})
   const traffic=createTraffic(THREE,scene,map,model,createFleetTemplates())
   const fleet=createRiverFleet(scene,model,map)
   const air=createAirTraffic(scene,map,$('air-status'))
@@ -53,9 +61,12 @@ async function start(){
   const streetLamps=createStreetLamps(scene,model)
   const pudong=createPudongLandmarks(eastBuildings)
   const school=createDongchangSite(eastBuildings)
-  scene.add(pudong.root,school.group)
-  const replaced=new Set([...pudong.replaced,...school.replaced])
-  const canopies=new Map([...west.canopies,...school.group.canopies||[]])
+  const district25=createCity25(map.buildings)
+  const promenade=createPromenade(map)
+  const street70=createStreetLayer(map,streetRegistry)
+  scene.add(pudong.root,school.group,district25.root,promenade.root,square,street70.root)
+  const replaced=new Set([...pudong.replaced,...school.replaced,...district25.replaced,...promenade.replaced,...street70.replaced])
+  const canopies=new Map([...publicTrees,...school.group.canopies||[]])
   const city=batchCity(scene,model,light,canopies,replaced)
   const {buildingNodes,anchors}=city
   for(const [id,anchor] of pudong.viewAnchors){
@@ -73,7 +84,10 @@ async function start(){
   for(const [id,pick] of pudong.selections)buildingNodes.set(id,pick)
   buildingNodes.set(schoolSite.id,school.selection)
   if(school.group.annexe)buildingNodes.set(schoolSite.annex,school.group.annexe)
-  const facades=createFacades({scene,map,buildingNodes,exclude:replaced})
+  for(const [id,pick] of district25.selections)buildingNodes.set(id,pick)
+  for(const [id,pick] of promenade.selections)buildingNodes.set(id,pick)
+  for(const [id,pick] of street70.selections)buildingNodes.set(id,pick)
+  const facades=createFacades({scene,map,buildingNodes,exclude:new Set([...replaced,'w160165834'])})
   let search
   const nav=createNavigation({canvas,camera,map,anchors,notify,changed,refresh:light.refresh,
     clearSelection:()=>search?.clearSelection()})
@@ -82,7 +96,8 @@ async function start(){
     clearFocus:()=>{},container:$('search')})
   const softness=createViewSoftness(renderer)
   const controls=setupInterface({map,nav,search,light,traffic,softness,
-    warmSoftness:()=>softness.warm(scene,camera)})
+    warmSoftness:()=>{if(!nav.state().local)softness.warm(scene,camera)}})
+  const metro=createMetro({scene,map,nav,notify,camera})
   const airLook=$('air-look'),airReplay=$('air-replay'), airLive=$('air-traffic')
   const runwayMode=()=>air.useRunways ? air.useRunways() : air.setEnabled(false)
   airLive.onchange=e=>e.target.checked?air.setEnabled(true):runwayMode()
@@ -97,11 +112,12 @@ async function start(){
     nav.go('tower')
     for(let i=0;i<3;i++)nav.zoom(-.28)
     air.update(camera,light.night(),nav.state().mode)
-    air.look?.(nav,camera)
+    if(air.look?.(nav,camera)&&innerWidth<780&&!$('layer-panel').hidden)$('layers').click()
   }
   $('river-traffic').onchange=e=>fleet.setEnabled?.(e.target.checked)
   airLook.onclick=()=>{
     if(!air.look?.(nav,camera))notify('当前没有可查看的民航航迹',2700)
+    else if(innerWidth<780&&!$('layer-panel').hidden)$('layers').click()
   }
   let quality=1,active=true
   function resize(){
@@ -119,29 +135,48 @@ async function start(){
   phase(.85,'正在准备黄浦江畔的光影')
   nav.go('walk',{quiet:true})
   let count=0,elapsed=0,last=0,mark=0,fps=0,steps=0,slowWindows=0
+  let wasInterior=false
+  const indoorStats={draws:0,triangles:0}
   function draw(time) {
     const dt=last?Math.min(.10,(time-last)*.001):1/60
     last=time;elapsed+=dt
     nav.update(dt)
     controls.tick(dt)
+    metro.update(dt,nav.state())
+    const interior=metro.interior
     const {mode}=nav.state()
-    light.update(camera,mode,elapsed)
-    pearl.update(light.night(),controls.getTime())
-    pudong.update(light.night(),controls.getTime())
-    school.group.userData.setNight?.(light.night())
-    streetLamps.update(light.night())
-    westStreet.update(camera,light.night())
-    traffic.update(dt,light.night(),camera)
-    fleet.update(dt,light.night())
-    air.update(camera,light.night(),mode)
-    const hideAirLook=!air.stats.count
-    if(airLook.hidden!==hideAirLook)airLook.hidden=hideAirLook
-    const replaying=String(air.stats.status==='replay')
-    if(airReplay.getAttribute('aria-pressed')!==replaying)airReplay.setAttribute('aria-pressed',replaying)
-    city.updateTrees(camera)
-    facades.update(camera,light.night(),mode,controls.getTime())
-    search.update(dt)
-    softness.render(scene,camera,mode,dt)
+    if(interior){
+      if(!wasInterior)air.stopLook?.()
+      nav.apply()
+      renderer.setRenderTarget(null)
+      renderer.render(interior,camera)
+      indoorStats.draws=renderer.info.render.calls
+      indoorStats.triangles=renderer.info.render.triangles
+    }else{
+      light.update(camera,mode,elapsed)
+      pearl.update(light.night(),controls.getTime())
+      pudong.update(light.night(),controls.getTime())
+      district25.update(camera,light.night(),controls.getTime())
+      promenade.update(camera,light.night(),controls.getTime())
+      street70.update(camera,light.night(),controls.getTime())
+      square.userData.update(camera,light.night(),controls.getTime())
+      school.group.userData.setNight?.(light.night())
+      streetLamps.update(light.night())
+      westStreet.update(camera,light.night())
+      inland.update(camera)
+      traffic.update(dt,light.night(),camera)
+      fleet.update(dt,light.night())
+      air.update(camera,light.night(),mode)
+      const hideAirLook=!air.stats.count
+      if(airLook.hidden!==hideAirLook)airLook.hidden=hideAirLook
+      const replaying=String(air.stats.status==='replay')
+      if(airReplay.getAttribute('aria-pressed')!==replaying)airReplay.setAttribute('aria-pressed',replaying)
+      city.updateTrees(camera)
+      facades.update(camera,light.night(),mode,controls.getTime())
+      search.update(dt)
+      softness.render(scene,camera,mode,dt)
+    }
+    wasInterior=Boolean(interior)
     count++;steps++
     if(!mark)mark=time
     if(time-mark>1600){
@@ -167,13 +202,13 @@ async function start(){
   setTimeout(()=>$('loader').hidden=true,520)
   notify(matchMedia('(pointer:coarse)').matches?'左侧摇杆行走 · 拖动环顾':'拖动环顾 · WASD 行走 · Shift 加速',5500)
   const get=()=>({...nav.state(),time:controls.getTime(),night:light.night(),fps,
-    frames:count,quality,draws:softness.stats.draws,triangles:softness.stats.triangles,
+    frames:count,quality,draws:(wasInterior?indoorStats:softness.stats).draws,triangles:(wasInterior?indoorStats:softness.stats).triangles,
     weather:light.weatherState?.(),softness:{...softness.stats},
-    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats,pudong:pudong.stats},
+    assets:{...city.report,buildings:buildingNodes.size,anchors:anchors.size,waterfront:west.stats,inland:inland.stats,pudong:pudong.stats,city25:district25.stats,promenade:promenade.stats,square:square.userData.stats,street70:street70.stats},
     street:{trees:{...city.updateTrees.stats},facades:{...facades.stats},west:{...westStreet.stats}},
     traffic:traffic.stats, air:{...air.stats}, fleet:{...fleet.stats}, lamps:{count:streetLamps.count, lit:streetLamps.group.visible}, selection:search.getSelection()?.name || null})
   if(new URL(location.href).searchParams.has('qa')){
-    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map,air,fleet,traffic}
+    window.__ljz={state:get,go:nav.go,setTime:controls.setTime,setWeather:controls.setWeather,setSoftness:controls.setSoftness,search,nav,renderer,scene,camera,facades,trees:city.updateTrees,map,air,fleet,traffic,metro,district25,promenade,square,street70}
   }
   $('app').dataset.ready='true'
   requestAnimationFrame(loop)

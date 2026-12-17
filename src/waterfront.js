@@ -5,7 +5,7 @@ import { northEntries } from '../bund/puxi-north63.js'
 import { centralEntries } from '../bund/puxi-central63.js'
 import { southEntries } from '../bund/puxi-south63.js'
 import { midEntries } from '../bund/puxi-mid63.js'
-import { westGrade } from '../bund/west-bridge-grades.js'
+import { westGrades } from '../bund/west-bridge-grades.js'
 import { addHighrises, highriseHeights } from '../bund/highrise-detail.js'
 import { createMemorial } from '../bund/memorial.js'
 import * as T from 'three'
@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import west from '../bund/data/bund-osm.json' with {type:'json'}
 import join from '../bund/data/two-banks.json' with {type:'json'}
 import { approxWidth, createContext, poly, colorSeed } from '../bund/map.js'
-import { heritageMaterial, metricUV } from '../bund/materials.js'
+import { bankFinish, bankLevels, mapFoundation, skirt } from './bank-ground.js'
 import { westGlazing } from '../bund/window-study.js'
 import { wallTop } from '../bund/roofcraft.js'
 import { makeFrontline } from '../bund/facades.js'
@@ -25,7 +25,10 @@ export const puxiEntries=Object.freeze([
 ])
 export const westXY=([x,z])=>[x+dx,dy-z]
 const roadIds=new Set(join.roadIds)
+const westRoads=west.roads.filter(r=>roadIds.has(r.id))
+const bridgeGrades=westGrades(westRoads,west.boundary,west.water.filter(w=>w.tags?.water==='river'))
 const westNames={w27498117:'外白渡桥'}
+const promenadeWays=new Set(['w27041875','w226657316','w177993351','w1196714602'])
 const CENTER='w10726438', WESTIN='w325216963'
 const DOC_HEIGHTS=new Set(['w488961017','w378107140','w232498681','w446933545'])
 const MEMORIAL_PARTS=new Set(['w524424597','w524424600','w524424604'])
@@ -53,12 +56,12 @@ function mergeRecord(b,e,wings){
   ...(e?{address:e.address,style:e.style,appearance:e.appearance,sources:e.sources,year,yearKind:'建成',facadeNormal:[e.direction[0],-e.direction[1]]}:{}),
   aliases}
 }
-const roadData=()=>west.roads.filter(r=>roadIds.has(r.id)).map(r=>{
+const roadData=()=>westRoads.map(r=>{
   const {tags:t}=r
   const walk=!roadClass.test(r.kind), bridge=t.bridge==='yes'
   const lanes=Math.max(1,parseInt(t.lanes)||((t.oneway==='yes'||t.oneway==='-1'||walk)?1:2))
   const reverse=t.oneway==='-1', oneway=reverse||t.oneway==='yes'||t.junction==='roundabout'
-  const grade=westGrade(r),line=grade?.line??r.line
+  const grade=bridgeGrades.get(r.id),line=grade?.line??r.line
   const points=(reverse?[...line].reverse():line).map(westXY)
   const profile_m=reverse?grade?.heights.toReversed():grade?.heights
   const bridgeRoad=r.id==='w27498117'
@@ -67,6 +70,7 @@ const roadData=()=>west.roads.filter(r=>roadIds.has(r.id)).map(r=>{
   const deck_m=bridgeRoad||bridgeOut?2.8:bridgeWalk?2.95:bridge?1.15+Math.max(0,Number(t.layer)||0)*1.65:walk?.10:.123
   const end_m=bridgeIn?2.8:bridgeOut?.123:undefined
   return {id:r.id,name:westNames[r.id]||r.name||'',class:r.kind,points,
+    ...(promenadeWays.has(r.id)?{search_group:'南京路步行街'}:{}),
     aliases:[t['name:en'],t['name:zh-Hant'],t.alt_name,t['alt_name:en']].filter(Boolean),
     width:bridgeRoad||bridgeIn||bridgeOut?11.2:bridgeWalk?3.6:approxWidth(r.kind,t),width_source:t.width?'osm':'inferred',
     lanes,walk,bridge,oneway,deck_m,...(end_m===undefined?{}:{end_m}),
@@ -74,10 +78,7 @@ const roadData=()=>west.roads.filter(r=>roadIds.has(r.id)).map(r=>{
 })
 const worldRings=p=>[p.outline,...(p.holes||[])].map(r=>r.map(([x,y])=>[x,-y]))
 const material=(name,color,roughness=.88)=>new T.MeshStandardMaterial({name,color,roughness})
-const ground=heritageMaterial(0xb4b2a6,'ashlar')
 const river=material('Huangpu extension · visual water',0x507883,.56)
-const quay=material('West bank · embankment stone',0x8e897d)
-const awayFromEast=(x)=>x < -1095.568
 // Generic blocks retain true GIS extrusions. Instead of treating them as
 // undifferentiated boxes, use stable bay rhythms adapted to the mapped use.
 // These windows are illustrative; only the 25 heritage records are photo-fit.
@@ -196,31 +197,32 @@ function contextWindows(records,places,night){
   }
   return out
 }
-function banks(){
+function banks(finish,shared,light,seam){
   const group=new T.Group();group.name='Two banks · continuous Huangpu seam'
+  const {grade,water,bed}=bankLevels
+  const edges=[]
   for(const p of join.westGround){
-    const m=new T.Mesh(poly(worldRings(p)),ground)
-    metricUV(m.geometry,ground)
-    m.name='West bank · OSM extents, grade assumed'
-    m.receiveShadow=true;group.add(m)
-  }
-  for(const p of join.westWater){
     const rings=worldRings(p)
-    const m=new T.Mesh(poly(rings),river)
-    m.name='Huangpu / Suzhou Creek west extension';m.position.y=-4.25;group.add(m)
-    const pos=[]
-    for(const ring of rings)for(let j=1;j<ring.length;j++){
-      const [x,z]=ring[j-1],[u,v]=ring[j]
-      // No artificial seawall along the projected seam or map clip edge.
-      if(!(awayFromEast(x)&&awayFromEast(u)))continue
-      const a=[x,-4.26,z],b=[u,-4.26,v],c=[x,.005,z],d=[u,.005,v]
-      pos.push(...a,...b,...c,...b,...d,...c)
-    }
-    if(pos.length){
-      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals()
-      const walls=new T.Mesh(g,quay);quay.side=T.DoubleSide;walls.receiveShadow=true;group.add(walls)
+    const m=finish.apply(new T.Mesh(poly(rings)),'ground')
+    m.name='West bank · OSM extents, grade assumed'
+    m.position.y=grade;m.receiveShadow=true;group.add(m)
+    for(const ring of rings)for(let i=1;i<ring.length;i++){
+      const a=ring[i-1],b=ring[i]
+      if(Math.abs(a[0]-seam)>.001||Math.abs(b[0]-seam)>.001)edges.push([a,b])
     }
   }
+  if(edges.length){
+    const edge=finish.apply(new T.Mesh(skirt(edges,bed-.02,grade)),'edge')
+    edge.name='West bank · embankments and dry cut'
+    edge.receiveShadow=true;group.add(edge)
+  }
+  const wet=light?.surface('water',river)||river
+  for(const p of join.westWater){
+    const m=new T.Mesh(poly(worldRings(p)),wet)
+    m.name='Huangpu / Suzhou Creek west extension';m.position.y=water;group.add(m)
+  }
+  const [w,s,e,n]=join.bounds
+  group.add(mapFoundation([w,s,shared?e:seam,n],finish,!shared))
   return group
 }
 function chunks(roots,scene){
@@ -275,7 +277,7 @@ function chunks(roots,scene){
   scene.add(group)
   return group.children.length
 }
-export function createWaterfront({renderScene,light}={}){
+export function createWaterfront({renderScene,light,model,eastBounds,extraReplaced=new Set()}={}){
   const fine=makeFrontline(west)
   if(fine.missing.length)throw new Error('外滩缺失地标 '+fine.missing.join(','))
   const skip=new Set(fine.handled)
@@ -297,8 +299,8 @@ export function createWaterfront({renderScene,light}={}){
   const {civic,suppressed,partOwners}=civicBuildings(adjusted.buildings,night,puxiEntries)
   for(const id of civic.keys())if(skip.has(id))throw Error('浦西地标与既有地标或图幅冲突 · '+id)
   for(const id of partOwners.keys())if(skip.has(id))throw Error('浦西地标附楼与既有地标或图幅冲突 · '+id)
-  const custom=new Set([...Object.keys(highriseHeights),...suppressed])
-  const context=createContext(adjusted,{skip,night,drawGround:false,drawWater:false,roadIds,preview:!!renderScene,
+  const custom=new Set([...Object.keys(highriseHeights),...suppressed,...extraReplaced])
+  const context=createContext(adjusted,{skip,night,drawGround:false,drawWater:false,roadIds,bridgeGrades,preview:!!renderScene,
     frontline:fine.group,addTree:renderScene?pose:null,massingHidden:new Set([CENTER,WESTIN,...custom]),roofExclusions:custom})
   const places=new Map(adjusted.buildings.map(b=>[b.id,b]))
   const entries=new Map(fine.entries.map(e=>[e.osmId,e]))
@@ -307,7 +309,13 @@ export function createWaterfront({renderScene,light}={}){
   const group=new T.Group();group.name='The Bund · registered to Shanghai Lujiazui origin'
   group.add(context.group)
   context.group.position.set(dx,0,-dy)
-  const shore=banks();group.add(shore)
+  const finish=bankFinish(model,light)
+  const shore=banks(finish,finish.extendFrame(),light,eastBounds?.[0]??-1095.567573053695)
+  group.add(shore)
+  for(const mesh of context.group.children){
+    if(mesh.name==='main road surfaces'||mesh.name==='minor road surfaces')finish.apply(mesh,'asphalt',dx,-dy)
+    if(mesh.name==='path road surfaces')finish.apply(mesh,'path')
+  }
   for(const o of fine.group.children){
     const {osmId}=o.userData
     const wings=o.userData.extra||[]
@@ -340,7 +348,7 @@ export function createWaterfront({renderScene,light}={}){
     o.userData.osm_id=id
     buildingNodes.set(id,o)
   }
-  const towers=addHighrises(adjusted.buildings.filter(b=>!skip.has(b.id)&&!suppressed.has(b.id)),context.group,night)
+  const towers=addHighrises(adjusted.buildings.filter(b=>!skip.has(b.id)&&!suppressed.has(b.id)&&!extraReplaced.has(b.id)),context.group,night)
   for(const [id,{group:detail}] of civic){
     context.group.add(detail)
     buildingNodes.set(id,detail)
@@ -360,7 +368,6 @@ export function createWaterfront({renderScene,light}={}){
   if(renderScene){
     draws=chunks(fine.group.children,renderScene)
     fine.group.visible=false
-    for(const mesh of shore.children)if(mesh.material===river)mesh.material=light.surface('water',river)
     renderScene.add(group)
   }
   const roads=roadData()
@@ -397,11 +404,13 @@ export function assembleMap(east,west){
   const eastPonds=east.water.filter(w=>w.class!=='river')
   const westPonds=join.westWater.filter(p=>!west.water.some(r=>r.outline.some(a=>p.outline.some(
     b=>Math.abs(a[0]-b[0])<.004&&Math.abs(a[1]-b[1])<.004))))
-  return {...east,name:'上海黄浦江 · 外滩与陆家嘴',bounds:join.bounds,domain:join.domain,
+  return {...east,name:'上海黄浦江 · 南京路、外滩与陆家嘴',bounds:join.bounds,domain:join.domain,
     geographic_bounds:[east.origin[0]+join.bounds[0]/east.meters_per_degree[0],...east.geographic_bounds.slice(1)],
-    area_km2:join.stats.area_km2,districts:['陆家嘴','外滩'],
-    sources:{...east.sources,bund:westSource}, buildings:[...joinedEast,...west.records.filter(r=>!r.seamOf)],
+    area_km2:join.stats.area_km2,districts:['陆家嘴','外滩','南京路步行街'],
+    sources:{...east.sources,bund:westSource,puxi_extension:westSourceTiles}, buildings:[...joinedEast,...west.records.filter(r=>!r.seamOf)],
     water:[...west.water,...eastPonds,...westPonds.map((p,i)=>({...p,id:'west-water-'+i,class:'pond'}))],
     roads:[...east.roads,...west.roads]}
 }
 const westSource=west.source
+
+const westSourceTiles=west.snapshot_urls??[westSource]

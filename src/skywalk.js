@@ -71,6 +71,9 @@ function connectEnds(routes,ground){
         if(ground.blocked(...a,r.h+.1))continue
         for(const deg of [0,15,-15,30,-30,45,-45,60,-60,75,-75,90,-90,105,-105,120,-120]){
           const angle=heading+deg*Math.PI/180,v=[Math.cos(angle),Math.sin(angle)]
+          // The IFC connection ends immediately north of Line 14 Exit 7.
+          // Keep only its synthetic stair north of the mouth, not across it.
+          if(r.id==='w328910842'&&end===0&&v[1]<0)continue
           const pos=(t,k=0)=>[a[0]+t*v[0]-k*v[1],a[1]+t*v[1]+k*v[0]]
           const flat=Math.max(1.45,Math.min(inset+1.45,(r.half+.45)/(Math.abs(Math.sin(angle-heading))||.01)))
           for(const extra of [0,2,5,9,14,22,32,48]){

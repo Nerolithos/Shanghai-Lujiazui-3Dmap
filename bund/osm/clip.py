@@ -35,6 +35,13 @@ for w in d['water']:
   if a.area<4:continue
   waters.append(dict(w,id=w['id']+':'+str(i),rings=[coords(a.exterior.coords)]+[coords(h.coords) for h in a.interiors],area=round(a.area,1)))
 d['water']=waters
+greenery=[]
+for item in d.get('greenery',[]):
+ shape=make_valid(Polygon(item['rings'][0],item['rings'][1:]))
+ for i,g in enumerate(leaves(shape.intersection(boundary),'Polygon')):
+  if g.area<12:continue
+  greenery.append(dict(id=item['id']+(f':{i}' if i else ''),name=item['name'],rings=[coords(g.exterior.coords)]+[coords(r.coords) for r in g.interiors]))
+d['greenery']=greenery
 east_roads={r['id'] for r in east['roads']}
 for key in ['roads','riverLines']:
  out=[]

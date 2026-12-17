@@ -1,4 +1,4 @@
-import { westGrade } from './west-bridge-grades.js'
+import { westGrades } from './west-bridge-grades.js'
 import { installPedestrianMall } from './nanjing.js'
 import * as T from 'three';
 import {createWaibaidu,waibaiduWays} from './waibaidu.js'
@@ -59,7 +59,7 @@ function mergeTriangleParts(parts) {
  if(arrays.uv.length===arrays.position.length/3*2)g.setAttribute('uv',new T.Float32BufferAttribute(arrays.uv,2));
  return g;
 }
-export function createContext(data,{skip=new Set(),frontline=null,preview=true,drawGround=true,drawWater=true,roadIds=null,addTree=null,night=null,massingHidden=new Set(),roofExclusions=new Set()}={}) {
+export function createContext(data,{skip=new Set(),frontline=null,preview=true,drawGround=true,drawWater=true,roadIds=null,addTree=null,night=null,massingHidden=new Set(),roofExclusions=new Set(),bridgeGrades=null}={}) {
  const g=new T.Group();g.name='The Bund - OSM context and heritage façades';
  const outline=Array.isArray(data.boundary?.[0]?.[0])?data.boundary:[data.boundary];
  if(drawGround&&goodRings(outline))g.add(mesh(poly(outline,.6),ground,-.6));
@@ -73,12 +73,13 @@ export function createContext(data,{skip=new Set(),frontline=null,preview=true,d
  }
  if(tex.children.length)g.add(tex);
  const rs=new Map();
+ const grades=bridgeGrades??westGrades(data.roads.filter(r=>!roadIds||roadIds.has(r.id)),data.boundary,(data.water||[]).filter(w=>w.tags?.water==='river'));
  const hasWaibaidu=data.roads?.some(r=>r.id==='w27498117');
  for(const row of data.roads||[]) {
   if(roadIds&&!roadIds.has(row.id))continue;
   if(waibaiduWays.has(row.id)&&hasWaibaidu)continue;
   if(!Array.isArray(row.line)||row.line.length<2)continue;
-  const profile=westGrade(row),line=profile?.line??row.line;
+  const profile=grades.get(row.id),line=profile?.line??row.line;
   const kind=row.kind||'service', tags=row.tags||{};
   if(tags.tunnel==='yes'||tags.location==='underground')continue;
   const foot=/footway|path|steps|pedestrian|cycleway/.test(kind);

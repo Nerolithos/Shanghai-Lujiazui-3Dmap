@@ -14,7 +14,7 @@ test('22 independent Puxi exteriors retain their map placement, search and preci
   assert.equal(west.stats.civic,4)
   assert.equal(west.stats.independentRoofs,12)
   const map=assembleMap(east,west), index=createIndex(map)
-  assert.equal(map.buildings.length,1437)
+  assert.equal(map.buildings.length,2704)
   const [minX,minNorth,maxX,maxNorth]=twoBanks.bounds
   let triangles=0,draws=0
   for(const entry of puxiEntries){

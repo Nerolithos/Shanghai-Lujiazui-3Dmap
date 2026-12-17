@@ -37,6 +37,7 @@ export function createGround(map) {
     for (const other of b.other_outlines || [])index(other,b.height_m,b.id)
     for (const wall of b.siteWalls || [])index(wall,wall.height_m,b.id)
   }
+  for(const wall of map.siteWalls||[])index(wall,wall.height_m,wall.id)
   for(const w of map.water)index(w,0,w.id)
   function covered(x,y) {
     return x>=x1+3 && x<=x2-3 && y>=y1+3 && y<=y2-3 &&

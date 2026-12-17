@@ -15,8 +15,8 @@ test('Puxi skyline: no second skin on a heritage wing, Bund complex or seam frag
   const group=new T.Group()
   const ids=addHighrises(rows,group,{value:0})
   assert.deepEqual(ids,new Set(expected.map(b=>b.id)))
-  assert.equal(ids.size,61)
-  assert.ok(group.children.length<=16)
+  assert.equal(ids.size,114)
+  assert.ok(group.children.length<=36)
   assert.equal(new Set(group.children.map(m=>m.material)).size,1)
   const covered=new Map(),corrected=new Map()
   let triangles=0
@@ -43,7 +43,7 @@ test('Puxi skyline: no second skin on a heritage wing, Bund complex or seam frag
   }
   assert.deepEqual(new Set(covered.keys()),ids)
   assert.deepEqual(new Set(corrected.keys()),new Set(Object.keys(highriseHeights)))
-  assert.ok(triangles<280000)
+  assert.ok(triangles<600000)
   assert.equal(highriseHeights.w488961017,76.7)
   assert.equal(highriseHeights.w378107140,126)
   assert.equal(highriseHeights.w232498681,49.98)

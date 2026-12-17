@@ -67,7 +67,7 @@ h2,h3,p{margin:0}.popup h2{font-size:14px;font-weight:650}
 #level-switch button:hover{color:white;background:#fff3}#level-switch button[aria-pressed=true]{color:var(--ink);background:#faf9f5;}
 #inset{position:absolute;left:var(--edge);bottom:var(--edge);z-index:4;border-radius:14px;background:#f8f7f0;box-shadow:var(--shadow);overflow:hidden;padding:3px}
 #inset span{position:absolute;right:7px;top:6px;height:18px;width:18px;text-align:center;font:600 11px/18px var(--font);color:#263c40;background:#fcfaf0e6;border-radius:50%;pointer-events:none}
-#mini{width:153px;height:132px;border-radius:11px;cursor:crosshair}
+#mini{display:block;width:167px;height:auto;border-radius:11px;cursor:crosshair}
 .timebar{display:flex;align-items:center;gap:9px;position:absolute;bottom:var(--edge);z-index:4;left:50%;transform:translateX(-50%);max-width:580px;width:min(53vw,585px);height:66px;padding:10px 13px}
 .timebar>button{flex-shrink:0;width:34px;height:34px;border-radius:50%}
 .timebar #play{background:#174d44;color:#f7f6ef}
@@ -107,9 +107,9 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
 #retry{margin-top:15px;padding:10px 17px;color:white;background:var(--jade)}
 @media(max-height:780px) and (min-width:781px){
   :root{--edge:17px}.viewpoints{top:49%}.viewpoints button{height:52px;width:68px;gap:2px}.viewpoints .ico{height:23px}.viewpoints .ico svg{height:26px}.viewpoints .vn{font-size:11px}
-  #mini{height:106px;width:128px}#readout{left:115px;top:84px}
+  #mini{width:143px}#readout{left:115px;top:84px}
 }
-@media(max-width:900px){:root{--edge:16px}#layers span{display:none}.timebar{gap:6px;width:53vw;padding:9px 10px}#mini{width:122px;height:107px}}
+@media(max-width:900px){:root{--edge:16px}#layers span{display:none}.timebar{gap:6px;width:53vw;padding:9px 10px}#mini{width:137px}}
 @media(max-width:780px),(max-height:580px){
   :root{--edge:12px}.top{gap:7px}#brand{padding:5px 8px;height:43px}.top .spacer{display:none}#brand span,#full{display:none}
   #search{width:auto;flex:1;height:42px}.tools{height:42px;padding:2px}.tools button{min-width:33px}#layers{padding:0 8px}
@@ -124,7 +124,7 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
   #nav-tools{right:12px;top:45%;gap:7px}#nav-tools #north{height:43px;width:43px}
   #nav-tools button{height:35px;width:35px}
   #inset{left:auto;right:13px;top:max(66px,calc(env(safe-area-inset-top) + 54px));bottom:auto;border-radius:10px;padding:2px}
-  #mini{width:79px;height:72px;border-radius:8px}#inset span{font-size:9px;line-height:13px;height:13px;width:13px;top:5px;right:4px}
+  #mini{width:91px;border-radius:8px}#inset span{font-size:9px;line-height:13px;height:13px;width:13px;top:5px;right:4px}
   footer{bottom:calc(5px + env(safe-area-inset-bottom));left:0;right:0;flex-direction:row;justify-content:center;align-items:center;font-size:9px}
   footer button{font-size:9px;padding:0;background:none}
 }
@@ -132,7 +132,7 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
   #app[data-view=walk] #touchpad{position:absolute;display:grid;place-items:center;z-index:4;left:21px;bottom:calc(198px + env(safe-area-inset-bottom));width:92px;height:92px;background:#18282545;border:1px solid #fff6;border-radius:50%;backdrop-filter:blur(5px);touch-action:none}
   #touchpad span{width:40px;height:40px;border-radius:50%;background:#ffffffe3;pointer-events:none}
 }
-@media(max-height:570px){
+@media(max-height:570px) and (orientation:landscape){
  #inset,.hint,#kicker{display:none!important}#nav-tools{top:42%;gap:5px}
  #app[data-view=walk] #touchpad{bottom:89px;left:13px;width:76px;height:76px}
  #readout{max-width:none;top:63px}#place{font-size:15px!important}#level-switch{margin-top:5px}
@@ -160,7 +160,7 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
 .viewpoints button[data-go="skywalk"] .ico svg{width:24px;height:24px}
 @media(max-width:360px){.viewpoints .vn{font-size:9px}.viewpoints .viewgap{margin-inline:1px}}
 @media(max-height:570px) and (orientation:landscape){.viewpoints .vn{font-size:9px}.viewpoints .viewgap{display:none}}
-@media(min-width:780px) and (max-height:850px){
+@media(min-width:781px) and (min-height:581px) and (max-height:850px){
   .viewpoints{top:75px;bottom:auto;transform:none;padding:4px;gap:2px;max-height:calc(100svh - 208px);overflow-y:auto;scrollbar-width:thin}
   .viewpoints button{flex:none;height:45px;gap:1px}
   .viewpoints .ico{height:21px}
@@ -174,7 +174,7 @@ footer button{font-size:11px;padding:5px 8px;background:#15283044}footer a:hover
 
 #air-replay[aria-pressed=true]{background:#174d44;color:#fff;border-color:#174d44}
 
-/* Keep interactive observation levels outside the desktop view toolbar. */
+/* Keep place labels and interactive levels outside the desktop view toolbar. */
 @media(min-width:781px) and (min-height:581px){
-  #readout:has(#level-switch:not([hidden])){left:calc(var(--edge) + 99px)}
+  #readout{left:calc(var(--edge) + 99px)}
 }

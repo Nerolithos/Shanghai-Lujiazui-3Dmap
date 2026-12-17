@@ -1,5 +1,7 @@
+import {minimapProjection} from './minimap-projection.js'
 import {sites} from './geography.js'
 import {sunPosition} from './light.js'
+import {stations as metroStops,tracks as metroTracks,lines as metroLines} from './metro-route.js'
 export const $=id=>document.getElementById(id)
 const symbols={
   weather:'M3 15a4 4 0 0 1 4-4h1a5 5 0 0 1 9.5 1.5A3.5 3.5 0 1 1 18.5 19H7a4 4 0 0 1-4-4ZM8 3v2M3.3 6.1l1.4 1.4M13 5l-1.4 1.4',
@@ -46,9 +48,10 @@ export function changed({mode,text,sub,level,levels,westWalk,onSkywalk}) {
 }
 
 function makeMap(map,nav) {
-  const el=$('mini'),ctx=el.getContext('2d'),W=el.width,H=el.height
-  const [left,south,right,north]=map.bounds,dx=right-left,dy=north-south
-  const X=x=>(x-left)*W/dx,Y=y=>(north-y)*H/dy
+  const el=$('mini')
+  const {width:W,height:H,X,Y,at}=minimapProjection(map.bounds)
+  el.width=W;el.height=H
+  const ctx=el.getContext('2d')
   const base=document.createElement('canvas');base.width=W;base.height=H
   const g=base.getContext('2d')
   function path(p) {
@@ -73,19 +76,52 @@ function makeMap(map,nav) {
     g.beginPath();g.arc(X(x),Y(y),4,0,2*Math.PI)
     g.fillStyle='#50635c';g.fill();g.strokeStyle='#fbf9ef';g.lineWidth=1;g.stroke()
   }
+  const rail=document.createElement('canvas');rail.width=W;rail.height=H
+  const rg=rail.getContext('2d')
+  for(const def of Object.values(metroLines)){
+    rg.lineJoin='round';rg.lineCap='round'
+    for(let i=0;i<def.stops.length-1;i++){
+      const leg=metroTracks.find(t=>t.from===def.stops[i]&&t.to===def.stops[i+1])
+      rg.beginPath()
+      leg.path.forEach(([x,y],j)=>j?rg.lineTo(X(x),Y(y)):rg.moveTo(X(x),Y(y)))
+      rg.setLineDash([]);rg.strokeStyle='#fffdf4';rg.lineWidth=5.4;rg.stroke()
+      rg.setLineDash([7,3.8]);rg.strokeStyle=def.color;rg.lineWidth=3.3;rg.stroke()
+    }
+  }
+  rg.setLineDash([])
+  // A station entrance may be a block away from the platform. Mark the
+  // actual stops on the rail traces; a fine leader points to the street door.
+  for(const a of metroStops){
+    const order=metroLines[a.line].stops, i=order.indexOf(a.i)
+    const leg=metroTracks.find(t=>i===0?t.from===a.i&&t.to===order[1]:t.from===order[i-1]&&t.to===a.i)
+    const [east,north]=i===0?leg.path[0]:leg.path.at(-1)
+    const x=X(east),y=Y(north),u=X(a.x),v=Y(a.y)
+    if(Math.hypot(u-x,v-y)>8){
+      rg.beginPath();rg.moveTo(x,y);rg.lineTo(u,v)
+      rg.strokeStyle='#415b56aa';rg.lineWidth=1.25;rg.stroke()
+      rg.fillStyle='#fffdf4';rg.fillRect(u-2.6,v-2.6,5.2,5.2)
+      rg.fillStyle=a.color;rg.fillRect(u-1.8,v-1.8,3.6,3.6)
+    }
+    rg.beginPath();rg.arc(x,y,4.5,0,Math.PI*2)
+    rg.fillStyle=a.color;rg.fill()
+    rg.lineWidth=1.35;rg.strokeStyle='#fffdf4';rg.stroke()
+  }
   el.onclick=e=>{
     const r=el.getBoundingClientRect()
-    nav.toGround(left+dx*(e.clientX-r.left)/r.width,north-dy*(e.clientY-r.top)/r.height)
+    nav.toGround(...at((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height))
   }
   let prior=''
   return () => {
-    const {yaw,xy:[x,y]}=nav.state()
-    const key=[x.toFixed(1),y.toFixed(1),yaw.toFixed(1)].join(',')
+    const {yaw,xy:[x,y],mode,local}=nav.state()
+    const railVisible=mode==='atlas'||local
+    const key=[x.toFixed(1),y.toFixed(1),yaw.toFixed(1),railVisible,$('inset').hidden].join(',')
     if(prior===key)return
     prior=key
     $('needle').style.transform='rotate('+(-yaw)+'deg)'
     if ($('inset').hidden)return
-    ctx.drawImage(base,0,0);ctx.save();ctx.translate(X(x),Y(y))
+    ctx.drawImage(base,0,0)
+    if(railVisible)ctx.drawImage(rail,0,0)
+    ctx.save();ctx.translate(X(x),Y(y))
     ctx.rotate(yaw*Math.PI/180)
     ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,61,-2.17,-.98);ctx.closePath()
     const grd=ctx.createLinearGradient(0,0,0,-54);grd.addColorStop(0,'#0e756eb7');grd.addColorStop(1,'#0e756e00')

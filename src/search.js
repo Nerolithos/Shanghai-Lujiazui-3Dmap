@@ -4,6 +4,7 @@ import './search.css'
 const icons = {
   search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
   clear: '<path d="M5 5l14 14M19 5 5 19"/>',
+  place: '<path d="M4 4h16v16H4zM7 14l3-4 3 3 4-5"/>',
   building: '<path d="M3 21h18M5 21V8l10-5v18m0-11h4v11M9 10v1m2 3v1"/>',
   road: '<path d="M4 21 8 3m12 18L16 3M12 3v3m0 5v2m0 5v3"/>',
 }
@@ -62,6 +63,12 @@ function highlightLayer(T,scene,nodes) {
       const shape=new T.Shape(item.outline.map(([x,y])=>new T.Vector2(x,y)))
       generated=new T.ExtrudeGeometry(shape,{depth:item.height_m,bevelEnabled:false})
       generated.rotateX(-Math.PI/2)
+    } else if(item.kind==='place') {
+      const path=r=>r.map(([x,y])=>new T.Vector2(x,y))
+      const shape=new T.Shape(path(item.outline))
+      shape.holes=(item.holes??[]).map(r=>new T.Path(path(r)))
+      generated=new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,.26,0)
+      material.opacity=.3
     } else {
       const triangles=[]
       for (const road of item.roads) {
@@ -134,6 +141,7 @@ function roofLayer(T,camera,buildings,ground) {
       if (mode==='height'||hit) title.push(heightText(entry))
       if ((mode==='year'||hit) && entry.year) title.push(entry.year+' '+entry.yearKind)
       if (entry.kind==='road') title.push('道路')
+      if (entry.kind==='place') title.push('公共空间')
       const text=title.filter(Boolean).join(' · ')
       if (!widths.has(text)) widths.set(text,Math.ceil(measure.measureText(text).width)+22)
       const radius=widths.get(text)/2
@@ -199,7 +207,7 @@ export function createSearch({THREE,scene,camera,map,buildingNodes,focusBuilding
   const form=document.createElement('div')
   form.className='lz-finder'
   form.innerHTML=icon('search')+
-    '<input id="map-search" placeholder="搜索楼宇、街道" aria-label="搜索楼宇、街道" role="combobox" aria-autocomplete="list" aria-controls="lz-results" aria-expanded="false" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="72">'+
+    '<input id="map-search" placeholder="搜索楼宇、街道或地标" aria-label="搜索楼宇、街道或地标" role="combobox" aria-autocomplete="list" aria-controls="lz-results" aria-expanded="false" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="72">'+
     '<kbd aria-hidden="true">/</kbd><button type="button" class="lz-clear" aria-label="清除搜索" hidden>'+icon('clear')+'</button>'+
     '<div class="lz-list" id="lz-results" role="listbox" aria-label="搜索结果" hidden></div>'
   container.append(form)
@@ -270,7 +278,7 @@ export function createSearch({THREE,scene,camera,map,buildingNodes,focusBuilding
       row.tabIndex=-1
       row.innerHTML=icon(entry.kind)+'<span></span><small></small>'
       row.querySelector('span').textContent=entry.name
-      row.querySelector('small').textContent=entry.kind==='road'?'道路':
+      row.querySelector('small').textContent=entry.kind==='road'?'道路':entry.kind==='place'?'公共空间':
         [heightText(entry),entry.year && entry.year+entry.yearKind].filter(Boolean).join(' · ')
       row.addEventListener('mousedown',e=>e.preventDefault())
       row.addEventListener('click',()=>choose(entry))
@@ -280,7 +288,7 @@ export function createSearch({THREE,scene,camera,map,buildingNodes,focusBuilding
     else {
       const empty=document.createElement('div')
       empty.className='lz-empty'
-      empty.textContent='当前范围内未找到匹配的楼宇或街道'
+      empty.textContent='当前范围内未找到匹配的楼宇、街道或地标'
       list.append(empty)
     }
   }

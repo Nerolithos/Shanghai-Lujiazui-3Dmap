@@ -1,7 +1,8 @@
 import {airportPaths} from './airport-paths.js'
 import * as T from 'three'
 import {duration, replayAt} from './air-replay.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {airframe,dimensions} from './airframe.js'
+import {createSpotter} from './air-spotter.js'
 
 const MAX_AGE=35, MAX_RANGE=30000, LIMIT=24
 const toRad=Math.PI/180, knot=1852/3600, foot=.3048
@@ -28,61 +29,31 @@ export function projectFlight(a,map,observed,now=Date.now()) {
   return {x,y,z,age:t,geom,course,speed,climb,track:a.track,large:a.category==='A5'}
 }
 
-// A generic 38 m airliner, nose toward -Z. A single opaque batch includes
-// the swept wings, stabilisers, twin nacelles, paint and cabin window stripe.
-function airliner(){
-  const parts=[]
-  function add(g,paint){
-    const b=g.index?g.toNonIndexed():g
-    b.deleteAttribute('uv')
-    const c=new T.Color(paint),rgb=new Float32Array(b.attributes.position.count*3)
-    for(let j=0;j<rgb.length;j+=3)c.toArray(rgb,j)
-    b.setAttribute('color',new T.BufferAttribute(rgb,3))
-    parts.push(b)
-  }
-  function panel(a,b,c,d,color){
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...c,...d,...a],3))
-    g.computeVertexNormals();add(g,color)
-  }
-  const enamel=0xe3eaf0,blue=0x165682,metal=0x9daebc
-  const points=[[-19,.04],[-18.4,1],[-16,1.8],[-14,1.95],[10,1.95],[15,1.2],[19,.28],[19.2,0]]
-  add(new T.LatheGeometry(points.map(([z,r])=>new T.Vector2(r,z)),12).rotateX(Math.PI/2),enamel)
-  for(const s of [-1,1]){
-    panel([s,-.52,-5],[s*17,-.12,4.8],[s*17,.04,6.15],[s,-.28,3.75],metal)
-    panel([s*17,-.12,4.8],[s*17.8,1.15,5.65],[s*17.8,1.1,6.2],[s*17,.04,6.15],blue)
-    panel([s,.62,12.1],[s*6.5,.89,16.8],[s*6.5,.9,18],[s,.64,16.2],metal)
-    add(new T.CylinderGeometry(.95,1.19,4.05,12).rotateX(Math.PI/2).translate(5.7*s,-1.36,-2.05),enamel)
-    add(new T.CircleGeometry(.92,12).translate(5.7*s,-1.36,-4.09),0x183146)
-    add(new T.BoxGeometry(.09,.39,21).translate(1.89*s,.47,-1.7),blue)
-  }
-  panel([0,.6,9],[0,7.3,15.4],[0,7.32,17.5],[0,.35,18],blue)
-  const g=mergeGeometries(parts)
-  for(const p of parts)p.dispose()
-  return g
-}
-
 export function createAirTraffic(scene,map,label,request=fetch,clock=Date.now) {
   const stats={enabled:false,mode:'off',status:'off',count:0,geom:0,baro:0,observed:null,age:null,nearest:null}
   const stage=new T.Group()
   stage.name='Civil air traffic · ADS-B'
   stage.visible=false
   scene.add(stage)
+  const spotter=createSpotter(stage)
+  const visibleFlights=[]
   let replayStart=null,ambient=null,epoch=0
   let mesh,marks,requesting=null,next=0,snapshot=null,shown='',nearest=null
   const obj=new T.Object3D(),target=new T.Vector3(),relative=new T.Vector3()
   function init(){
     const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.57,fog:false})
-    mesh=new T.InstancedMesh(airliner(),mat,LIMIT)
+    mesh=new T.InstancedMesh(airframe(false,false),mat,LIMIT)
     mesh.name='Airliners · ground track'
     mesh.frustumCulled=false;mesh.count=0
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     // Navigation lights keep distant, subpixel silhouettes legible without
     // enlarging aircraft. Ordinary depth testing lets buildings occlude them.
     const dots=new T.BufferGeometry()
-    dots.setAttribute('position',new T.BufferAttribute(new Float32Array(LIMIT*3),3))
+    for(const key of ['position','color']){
+      dots.setAttribute(key,new T.BufferAttribute(new Float32Array(LIMIT*4*3),3).setUsage(T.DynamicDrawUsage))
+    }
     marks=new T.Points(dots,new T.PointsMaterial({size:2.1,sizeAttenuation:false,
-      transparent:true,depthWrite:false,fog:false,color:0xffedb8}))
+      transparent:true,depthWrite:false,fog:false,vertexColors:true}))
     marks.frustumCulled=false;marks.name='Airliner lights'
     stage.add(mesh,marks)
   }
@@ -101,7 +72,7 @@ export function createAirTraffic(scene,map,label,request=fetch,clock=Date.now) {
     if(label&&shown!==caption)label.textContent=shown=caption
   }
   function clear(){
-    stage.visible=false;nearest=null;stats.nearest=null
+    stage.visible=false;nearest=null;stats.nearest=null;visibleFlights.length=0
     stats.count=stats.geom=stats.baro=0
   }
   async function refresh(){
@@ -132,6 +103,7 @@ export function createAirTraffic(scene,map,label,request=fetch,clock=Date.now) {
     }
   }
   function setEnabled(enabled){
+    stopLook()
     replayStart=null
     stats.enabled=!!enabled
     stats.mode=enabled?'live':ambient?'runways':'off'
@@ -176,9 +148,14 @@ export function createAirTraffic(scene,map,label,request=fetch,clock=Date.now) {
       positions=ambient((now-epoch)/1000)
       stats.mode='runways'
     }else stats.mode=playing?'replay':positions.length?'live':'off'
-    let distance=Infinity
     for(const p of positions){
-      if(p.visible<.035)continue
+      if((p.visible??1)>=.035)visibleFlights.push(p)
+      if(visibleFlights.length===LIMIT)break
+    }
+    const shot=spotter.follow(visibleFlights,stats.mode,now)
+    stats.spotting=!!shot
+    let distance=Infinity,instances=0,lights=0
+    for(const p of visibleFlights){
       if(!mesh)init()
       target.set(p.x,p.y,p.z)
       relative.subVectors(target,camera.position)
@@ -189,31 +166,57 @@ export function createAirTraffic(scene,map,label,request=fetch,clock=Date.now) {
       // unchanged. Never lower altitude to make a flight enter the viewport.
       const k=Math.min(1,camera.far*.92/Math.max(range,1))
       obj.position.copy(camera.position).addScaledVector(relative,k)
-      obj.rotation.set(Math.atan2(p.climb,p.speed),-p.course,0,'YXZ')
-      obj.scale.setScalar(k*(p.large?1.58:1)*(p.visible??1));obj.updateMatrix()
-      mesh.setMatrixAt(stats.count,obj.matrix)
-      marks.geometry.attributes.position.setXYZ(stats.count,obj.position.x,obj.position.y,obj.position.z)
+      obj.rotation.set(Math.atan2(p.climb,p.speed),-p.course,p.bank??0,'YXZ')
+      const dims=dimensions[+p.large],scale=k*(p.visible??1)
+      const close=shot?.point===p
+      obj.scale.setScalar(scale);obj.updateMatrix()
+      if(close){
+        shot.jet.material.emissiveIntensity=night*.93
+        shot.jet.matrix.copy(obj.matrix);shot.jet.matrixWorldNeedsUpdate=true;shot.jet.visible=true
+      }else{
+        // The far silhouette shares one batch. Scale body, span and fin
+        // independently; never inflate a distant plane for display.
+        obj.scale.set(scale*dims.span/dimensions[0].span,scale*dims.fin/dimensions[0].fin,
+          scale*dims.length/dimensions[0].length)
+        obj.updateMatrix()
+        mesh.setMatrixAt(instances++,obj.matrix)
+        obj.scale.setScalar(scale);obj.updateMatrix()
+      }
+      const mark=(x,y,z,r,g,b)=>{
+        target.set(x,y,z).applyMatrix4(obj.matrix)
+        marks.geometry.attributes.position.setXYZ(lights,target.x,target.y,target.z)
+        marks.geometry.attributes.color.setXYZ(lights++,r,g,b)
+      }
+      const phase=(now+380*stats.count)%1170
+      const strobe=phase<55||(phase>165&&phase<220)
+      const tipY=dims.width*(p.large?.74:.659),tipZ=dims.length*(p.large?.27:.242)
+      if(close||range<9000){
+        mark(-dims.span/2,tipY,tipZ,1,strobe?1:.015,strobe?1:.008)
+        mark(dims.span/2,tipY,tipZ,strobe?1:.004,1,strobe?1:.06)
+        if(phase>525&&phase<650)mark(0,-dims.width*.515,0,2,.012,.002)
+      }
+      mark(0,dims.width*.286,dims.length*.502,1,.95,.81)
       if(p.geom)stats.geom++;else if(!p.airport)stats.baro++
-      if(++stats.count===LIMIT)break
+      stats.count++
     }
     if(!stats.count){status(key);return}
     stats.nearest=nearest
-    mesh.count=stats.count;mesh.instanceMatrix.needsUpdate=true
-    marks.geometry.setDrawRange(0,stats.count);marks.geometry.attributes.position.needsUpdate=true
-    marks.material.opacity=.36+.63*night
+    mesh.count=instances;mesh.instanceMatrix.needsUpdate=true
+    marks.geometry.attributes.color.needsUpdate=true
+    marks.geometry.setDrawRange(0,lights);marks.geometry.attributes.position.needsUpdate=true
+    marks.material.opacity=.25+.74*night
+    marks.material.size=shot?3.8:1.85
     stage.visible=mode!=='atlas'
     status(key)
   }
   function look(nav,camera){
-    if(!nearest)return false
-    const {mode}=nav.state()
-    if(mode==='atlas'||mode==='focus')nav.go('walk',{quiet:true})
-    const pos=camera.position,x=nearest.x-pos.x,z=nearest.z-pos.z
-    nav.look(Math.atan2(x,-z)/toRad,Math.atan2(nearest.y-pos.y,Math.hypot(x,z))/toRad)
-    return true
+    return spotter.start(nav,camera,visibleFlights,stats.mode,clock())
   }
-  return {stats,setEnabled,update,look,replay,useRunways,dispose(){
+  function stopLook(){spotter.stop();stats.spotting=false}
+  return {stats,setEnabled,update,look,replay,useRunways,stopLook,dispose(){
     setEnabled(false);stage.removeFromParent()
-    for(const o of stage.children){o.geometry.dispose();o.material.dispose()}
+    for(const o of stage.children){
+      o.geometry.dispose();o.material.map?.dispose();o.material.emissiveMap?.dispose();o.material.dispose();o.dispose?.()
+    }
   }}
 }

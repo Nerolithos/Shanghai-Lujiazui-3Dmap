@@ -36,7 +36,7 @@ try {
   const start=await read(page)
   assert.equal(start.mode,'walk')
   assert.deepEqual(start.walk,[120,-280])
-  assert.equal(start.assets.buildings,1437)
+  assert.equal(start.assets.buildings,2704)
   assert.equal(start.assets.anchors,4)
   assert.ok(start.traffic.vehicles>500 && start.traffic.sources>1000)
   const car=()=>page.evaluate(()=>{

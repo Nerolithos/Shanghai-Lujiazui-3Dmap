@@ -94,3 +94,73 @@ Replacing the selection with `count(), uniqExact(icao), uniqExactIf(aircraft_fli
 and omitting the sort gave 55, 1, 1 at extraction. Test projection, timestamps,
 data minimization, chronology, implied speed, and fallback behavior with
 `node --test tests/air-traffic.test.mjs tests/flight-endpoint.test.mjs`.
+
+## 观机 · binoculars and visual budget
+
+**图层 → 看向附近航班** selects a nearby subject with an open sightline.
+A short look-ahead avoids lining up a flight that is about to vanish behind a
+tower. In an obstructed street canyon the fallback is Shanghai Tower's deck.
+The lens tracks for up to 20 seconds. Pointer, wheel or keyboard input
+immediately releases it, as do entering a station or changing data sources.
+Tracking a moving plane changes optical magnification, not the model's size,
+altitude or ground speed. This view is for sightseeing; there is no automatic
+request for live flight data.
+
+The original generic single-aisle and widebody models in
+[airframe.js](../src/airframe.js) use length × span envelopes from Airbus:
+[A320neo](https://www.aircraft.airbus.com/en/aircraft/a320-family/a320neo)
+37.57 × 35.80 m, and
+[A350-900](https://www.airbus.com/sites/default/files/2025-11/Airbus-A350-Family-Facts-and-Figures%20November%202025.pdf)
+66.80 × 64.75 m. These are representative silhouettes, not a claim about
+the exact aircraft or operator in a report. No manufacturer artwork is included.
+
+* Standard sky: a shared 448-triangle instance, at most 24 aircraft; one
+  additional points batch for port/starboard, strobes, belly and tail lights.
+* Binoculars: only the target switches to the 6,856-triangle mesh, replacing
+  (not overlaying) its far instance. A curved fuselage, cambered wings, swept
+  tips, flap fairings, intakes, individual fan blades and a tapered exhaust are
+  one mesh. Diffuse and night-cabin maps (2048 × 512 and 1024 × 256) are made
+  locally once per requested variant, not downloaded. Fictional liveries.
+* The local splines bank according to change of tangent and remain within
+  0.38 rad (~22°). Live/replay values are never adjusted to match this motion.
+
+### Height calibration, not a downtown observation
+
+A read-only **September 2026 UTC** aggregate of selected passenger aircraft
+from [adsb.lol](https://www.adsb.lol/docs/open-data/historical) via
+[adsb.exposed](https://github.com/ClickHouse/adsb.exposed), © adsb.lol
+contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+The means are per reported position, **not per flight**, excluding cruise
+levels and the lowest takeoff/landing segment. The selected sample contains
+no fixes within 10 km and just three in the 10–15 km band. It does not
+establish that airliners actually overfly downtown at any particular altitude.
+
+| Radius from map origin | Positions | Mean geometric altitude | Median |
+| --- | ---: | ---: | ---: |
+| 15–20 km | 1,242 | 3,578.0 m | 3,512.82 m |
+| 20–25 km | 3,853 | 3,609.6 m | 3,528.06 m |
+
+We use this regional scale for the illustrative paths. Sampling those four
+paths once a second at t = 0…1199 s, restricted to the 8 km radius around
+the map, gave 612 positions, mean 3,580 m, range 2,982–3,978 m. The
+specific downtown paths, timings and attitudes are purely illustrative.
+
+```sql
+SELECT ceil(geoDistance(121.5005,31.2375,lon,lat)/5000) AS band,
+       count(), uniqExact(icao), round(avg(geometric_altitude)*.3048,1),
+       quantilesExact(.25,.5,.75)(geometric_altitude*.3048)
+FROM planes_mercator
+WHERE mercator_x BETWEEN 3593821075 AND 3600261075
+  AND mercator_y BETWEEN 1751620569 AND 1758060569
+  AND time >= toDateTime('2026-09-01 00:00:00','UTC')
+  AND time < toDateTime('2026-10-01 00:00:00','UTC')
+  AND data_source='adsb.lol' AND source='adsb_icao'
+  AND bitAnd(dbFlags,13)=0
+  AND t IN ('A319','A320','A321','A20N','A21N','A332','A333','A339','A359',
+            'A35K','B737','B738','B739','B38M','B77W','B788','B789','C919')
+  AND ground_speed>100 AND geometric_altitude BETWEEN 2000 AND 20000
+  AND geoDistance(121.5005,31.2375,lon,lat)<25000
+GROUP BY band ORDER BY band
+```
+
+Regression: `node --test tests/air*.test.mjs tests/flight-endpoint.test.mjs`.

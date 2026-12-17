@@ -9,4 +9,28 @@ Western source: 807 building pieces (82 clipped), 555 road fragments before filt
 
 Peninsula hotel venue way w177929887 has tourism/address tags, not building geometry; its eastern front part is w177929888 with a companion w177929849. No. 28 building w177930858's OSM entrance address is 2 Beijing East Road. No. 33 former British Consulate is w160152535.
 
-Reproduce (Python 3, Shapely 2): download https://api.openstreetmap.org/api/0.6/map?bbox=121.4789,31.2275,121.4925,31.2475 to source.osm, create ../data, and run python3 build.py followed by python3 clip.py in this directory. Run `python3 scripts/merge-waterfront.py` from the project root afterwards. The API serves live data; later downloads can differ from this snapshot.
+Reproduce (Python 3, Shapely 2): download https://api.openstreetmap.org/api/0.6/map?bbox=121.4789,31.2275,121.4925,31.2475 to source.osm, create ../data, and run python3 build.py --west 121.48058048 followed by python3 clip.py in this directory. Run `python3 scripts/merge-waterfront.py` from the project root afterwards. The API serves live data; later downloads can differ from this snapshot.
+
+## Nanjing East Road westward extension (2026-12-17)
+
+This updates the western longitude to 121.4678° E. Other geographic bounds are unchanged; the figures above describe the earlier Bund release. New tiles are fetched from the same upstream API so source attributes and IDs can be checked. The original 2026-12-14 snapshot wins for duplicate entities at the overlap. Missing heights remain marked as estimates. Public green polygons are clipped to the same bounds.
+
+To regenerate from a saved base `source.osm` and three tiles, run in `bund/osm` (Python with Shapely 2):
+
+~~~sh
+base=https://api.openstreetmap.org/api/0.6/map?bbox=
+curl -fSL "${base}121.46715,31.2275,121.4812,31.238" -o /tmp/puxi-south.osm
+curl -fSL "${base}121.46715,31.237,121.4812,31.2425" -o /tmp/puxi-mid.osm
+curl -fSL "${base}121.46715,31.2418,121.4812,31.2475" -o /tmp/puxi-top.osm
+python3 build.py \
+  --source-url "${base}121.4789,31.2275,121.4925,31.2475" \
+  --source-url "${base}121.46715,31.2275,121.4812,31.238" \
+  --source-url "${base}121.46715,31.237,121.4812,31.2425" \
+  --source-url "${base}121.46715,31.2418,121.4812,31.2475" \
+  source.osm /tmp/puxi-south.osm /tmp/puxi-mid.osm /tmp/puxi-top.osm
+python3 clip.py
+cd ../..
+python3 scripts/merge-waterfront.py
+~~~
+
+The live API may return different revisions for later runs. For the old Bund-only output, use `python3 build.py --west 121.48058048 source.osm` before clipping.

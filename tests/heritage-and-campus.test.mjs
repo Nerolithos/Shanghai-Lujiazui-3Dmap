@@ -10,7 +10,7 @@ test('school, No.69 Jiujiang and three churches replace their own mapped footpri
   const b=applyDongchangMetadata(east.buildings)
   const west=createWaterfront()
   const map=assembleMap({...east,buildings:b},west), index=createIndex(map)
-  assert.equal(map.buildings.length,1437)
+  assert.equal(map.buildings.length,2704)
   assert.equal(west.stats.civic,4)
   assert.equal(west.stats.independentRoofs,12)
   const school=createDongchangSite(b)

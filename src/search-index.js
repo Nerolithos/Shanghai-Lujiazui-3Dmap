@@ -115,7 +115,7 @@ export function createIndex(map) {
   const roadsByName=new Map()
   for (const r of map.roads) {
     if (!r.name?.trim() || r.points.length<2) continue
-    const name=roadNames[r.name] || r.name
+    const name=r.search_group || roadNames[r.name] || r.name
     if (!roadsByName.has(name)) roadsByName.set(name,[])
     roadsByName.get(name).push(r)
   }
@@ -129,7 +129,10 @@ export function createIndex(map) {
     return {...b,...info,kind:'building',building:b,
       aliases:[...(b.aliases||[]),...(variants[b.id]||[]),...(info?.aliases||[]),...(extra[b.id]||[])]}
   })
-  const entries=[...buildings,...roads]
+  const places=(map.places??[]).filter(p=>p.name&&p.outline.length>=4).map(p=>({
+    ...p,kind:'place',aliases:p.aliases??[],roads:[{points:p.outline}]
+  }))
+  const entries=[...buildings,...roads,...places]
   const byId=new Map(entries.map(e=>[e.id,e]))
   for (const r of roads) for (const s of r.roads) byId.set(s.id,r)
   const keys=entries.map(e=>[...new Set([e.name,...e.aliases].map(normalize).filter(Boolean))])
@@ -150,5 +153,5 @@ export function createIndex(map) {
       (b.entry.height_m||0)-(a.entry.height_m||0) || a.entry.name.localeCompare(b.entry.name,'zh-Hans'))
     return hits.slice(0,limit).map(x=>x.entry)
   }
-  return {buildings,roads,byId,search}
+  return {buildings,roads,places,byId,search}
 }

@@ -18,7 +18,7 @@ async function verify(page,shoot) {
   const stats=await page.evaluate(()=>window.__ljz.state().assets)
   assert.equal(stats.waterfront.heritage,25)
   assert.equal(stats.waterfront.independentRoofs,12)
-  assert.equal(stats.buildings,1437)
+  assert.equal(stats.buildings,2704)
   for(const n of (shoot?addresses:['12','19','32','33'])){
     await page.locator('#map-search').fill('外滩'+n+'号')
     await page.locator('.lz-hit').first().click()
